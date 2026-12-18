@@ -1,6 +1,6 @@
 {
   "name": "unitree-g1-knowledge-base",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Практическая энциклопедия Unitree G1 EDU Professional-F",
   "scripts": {

@@ -18,4 +18,7 @@ for (const script of output.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   new vm.Script(script[1], {filename:'index.html'});
 }
 assert.ok(output.includes('id="catalogSearch"'));
+assert.ok(chapters.includes('16'), 'Missing voice practice');
+assert.ok(output.includes('class="priority-card" href="#16"'));
+assert.ok(output.includes('russian_reply.py') && output.includes('dds_voice.py'));
 console.log('Validated '+chapters.length+' chapters, navigation and JavaScript syntax.');

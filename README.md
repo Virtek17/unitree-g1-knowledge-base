@@ -4,9 +4,12 @@
 
 **[Открыть энциклопедию онлайн](https://virtek17.github.io/unitree-g1-knowledge-base/)**
 
+**[Практическая задача №1: голос и речь на русском](https://virtek17.github.io/unitree-g1-knowledge-base/#16)**
+
 ## Структура
 
 - [Содержание энциклопедии](docs/knowledge-base.md) — редактируемый Markdown.
+- [examples/voice](examples/voice/) — аудио-скрипты SDK2, WebRTC, запись микрофона и русский ASR. Без доступа к приводу.
 - `scripts/build.cjs` — генератор самостоятельной HTML-страницы со встроенными стилями и JavaScript.
 - `scripts/check.cjs` — проверки структуры и синтаксиса.
 - `.github/workflows/pages.yml` — сборка, проверки и публикация через GitHub Pages.
@@ -19,7 +22,10 @@ Node.js 24 LTS; в корне репозитория:
 npm ci
 npm run build
 npm test
+python3 -m unittest discover -s examples/voice -p "test_*.py"
 ```
+
+Python-тесты работают без робота и внешних зависимостей. Совместимость с физическим G1 должна проверяться отдельно.
 
 Открыть файл `dist/index.html` в браузере.
 

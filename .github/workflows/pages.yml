@@ -29,6 +29,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
+      - name: Test audio scripts without robot
+        run: |
+          python3 -m py_compile examples/voice/*.py
+          python3 -m unittest discover -s examples/voice -p "test_*.py"
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4

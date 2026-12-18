@@ -23,7 +23,8 @@ const data=[
 [12,'Диагностика и безопасность','Телеметрия, симуляция, допуск к движению','Разработка'],
 [13,'Кисти BrainCo Revo 2','Жесты, пальцы, осязание и адаптивный захват','Применение'],
 [14,'Каталог решений','Готовые приложения, SDK и репозитории','Справочник'],
-[15,'Паспорт и журнал','Конфигурация нашего G1 и статус проверок','Справочник']
+[15,'Паспорт и журнал','Конфигурация нашего G1 и статус проверок','Справочник'],
+[16,'Голос и речь','Практическая задача №1: звук, ASR и русский голос','Практические задачи']
 ];
 const bodyRaw=Object.fromEntries(Array.from({length:data.length},(_,i)=>[Number(raw[2*i+1]),raw[2*i+2].trim()]));
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
@@ -33,13 +34,13 @@ const getSectionBody=(id)=> {
   const block=bodyRaw[id], firstNewline=block.indexOf('\n');
   return block.slice(firstNewline+1).trim();
 };
-const groups=['Управление','Восприятие','Разработка','Применение','Справочник'];
+const groups=['Практические задачи','Управление','Восприятие','Разработка','Применение','Справочник'];
 const nav=groups.map(g=>'<div class="nav-group"><div class="nav-label">'+g+'</div>'+data.filter(x=>x[3]===g).map(([id,title])=>'<a class="nav-link" data-nav="'+id+'" href="#'+id+'"><span class="nav-num">'+String(id).padStart(2,'0')+'</span><span>'+esc(title)+'</span></a>').join('')+'</div>').join('');
 const homeCards=data.filter(x=>x[0]<=13).map(([id,title,sub,group])=>'<a class="chapter-card" href="#'+id+'"><div class="card-top"><span class="number">'+String(id).padStart(2,'0')+'</span><span class="card-arrow" aria-hidden="true">↗</span></div><h3>'+esc(title)+'</h3><p>'+esc(sub)+'</p><span class="group">'+esc(group)+'</span></a>').join('');
 const sections=data.map(([id,title,sub,group])=>{
   const originalTitle=bodyRaw[id].split('\n')[0].replace(/^##\s*/, '').replace(/^\d+\.\s*/,'');
   const extra=id===14?'<div class="catalog-filter"><label for="catalogSearch">Поиск по каталогу</label><div class="filter-field"><span aria-hidden="true">⌕</span><input id="catalogSearch" type="search" placeholder="Например: камера, SLAM, GUI"><span id="catalogCount" aria-live="polite">'+catalogCount+' решений</span></div></div>':'';
-  return '<section class="view chapter-view" id="view-'+id+'" data-view="'+id+'" hidden><span class="anchor-target" id="'+id+'"></span><div class="chapter-heading"><div class="eyebrow">'+esc(group)+' <span class="eyebrow-sep">/</span> Глава '+String(id).padStart(2,'0')+'</div><h1>'+esc(originalTitle)+'</h1><p>'+esc(sub)+'</p></div><div class="article-grid"><article class="prose" data-article="'+id+'">'+extra+marked.parse(getSectionBody(id))+'<div class="chapter-end"><span class="muted">База знаний · v0.2</span><div class="chapter-actions"><button type="button" class="mark-read" data-read="'+id+'">Отметить прочитанным</button></div></div><div class="chapter-pagination">'+(id>1?'<a href="#'+(id-1)+'"><span>← Предыдущая</span><strong>'+esc(data[id-2][1])+'</strong></a>':'<a href="#home"><span>← К началу</span><strong>Обзор</strong></a>')+(id<data.length?'<a class="next" href="#'+(id+1)+'"><span>Следующая →</span><strong>'+esc(data[id][1])+'</strong></a>':'<a class="next" href="#home"><span>На главную →</span><strong>Обзор</strong></a>')+'</div></article><aside class="article-toc" aria-label="Содержание главы"><div class="toc-sticky"><div class="toc-title">В этой главе</div><nav data-toc="'+id+'"></nav><div class="toc-note">Исследовательская версия. Совместимость с физическим G1 требует проверки.</div></div></aside></div></section>';
+  return '<section class="view chapter-view" id="view-'+id+'" data-view="'+id+'" hidden><span class="anchor-target" id="'+id+'"></span><div class="chapter-heading"><div class="eyebrow">'+esc(group)+' <span class="eyebrow-sep">/</span> Глава '+String(id).padStart(2,'0')+'</div><h1>'+esc(originalTitle)+'</h1><p>'+esc(sub)+'</p></div><div class="article-grid"><article class="prose" data-article="'+id+'">'+extra+marked.parse(getSectionBody(id))+'<div class="chapter-end"><span class="muted">База знаний · v0.3</span><div class="chapter-actions"><button type="button" class="mark-read" data-read="'+id+'">Отметить прочитанным</button></div></div><div class="chapter-pagination">'+(id>1?'<a href="#'+(id-1)+'"><span>← Предыдущая</span><strong>'+esc(data[id-2][1])+'</strong></a>':'<a href="#home"><span>← К началу</span><strong>Обзор</strong></a>')+(id<data.length?'<a class="next" href="#'+(id+1)+'"><span>Следующая →</span><strong>'+esc(data[id][1])+'</strong></a>':'<a class="next" href="#home"><span>На главную →</span><strong>Обзор</strong></a>')+'</div></article><aside class="article-toc" aria-label="Содержание главы"><div class="toc-sticky"><div class="toc-title">В этой главе</div><nav data-toc="'+id+'"></nav><div class="toc-note">Исследовательская версия. Совместимость с физическим G1 требует проверки.</div></div></aside></div></section>';
 }).join('');
 const html=String.raw`<!doctype html>
 <html lang="ru" data-theme="dark">
@@ -144,6 +145,7 @@ html[data-theme=light] .hero-action{color:#fff}
 .chapter-card p{color:var(--muted);font-size:13px;margin:0 0 13px;line-height:1.35}
 .chapter-card .group{color:var(--faint);font-size:11px;margin-top:auto}
 .home-docs{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:20px}
+.priority-card{display:flex;align-items:center;justify-content:space-between;gap:22px;border-radius:12px;padding:24px;border:1px solid var(--accent);background:var(--accentbg);color:var(--text);margin:0 0 24px}.priority-card:hover{text-decoration:none;border-color:var(--text)}.priority-card h3{margin:5px 0;font-size:21px;letter-spacing:-.03em}.priority-card p{color:var(--muted);margin:6px 0;font-size:13px}.priority-card .priority-label,.priority-card .priority-cta{font-size:13px;font-weight:650;color:var(--accent)}.priority-card .priority-cta{white-space:nowrap}@media(max-width:600px){.priority-card{align-items:flex-start;flex-direction:column;gap:12px}}
 .quick-card{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:21px;color:var(--text)}
 .quick-card h3{margin:0;font-size:18px;letter-spacing:-.03em}
 .quick-card p{color:var(--muted);font-size:13px;margin:7px 0 12px}
@@ -236,24 +238,25 @@ mark{background:var(--accentbg);color:var(--accent);border-radius:2px}
 <a class="skip" href="#main">К содержанию</a>
 <div class="overlay" id="overlay"></div>
 <aside class="sidebar" id="sidebar" aria-label="Навигация по справочнику">
-<a class="brand" href="#home"><div class="brand-mark">G1</div><div class="brand-text"><strong>База знаний</strong><small>Unitree G1 EDU · v0.2</small></div></a>
+<a class="brand" href="#home"><div class="brand-mark">G1</div><div class="brand-text"><strong>База знаний</strong><small>Unitree G1 EDU · v0.3</small></div></a>
 <div class="side-scroll"><a class="nav-link home-link" data-nav="home" href="#home"><span class="home-icon" aria-hidden="true">⌂</span>Обзор</a>${nav}</div>
-<div class="side-bottom"><div class="progress-line"><span>Прочитано</span><strong id="progressLabel">0 / 15</strong></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><p>Прогресс чтения, не проверки робота.</p></div>
+<div class="side-bottom"><div class="progress-line"><span>Прочитано</span><strong id="progressLabel">0 / ${data.length}</strong></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><p>Прогресс чтения, не проверки робота.</p></div>
 </aside>
 <div class="shell">
 <header class="topbar"><button class="icon-button mobile-menu" type="button" id="menuToggle" aria-label="Открыть меню" aria-expanded="false">☰</button><div class="breadcrumb"><a href="#home">База знаний</a><span class="crumb-sep">/</span><strong id="breadcrumb">Обзор</strong></div><div class="controls"><button type="button" class="search-trigger" id="searchOpen" aria-label="Поиск по базе знаний"><span class="search-icon" aria-hidden="true">⌕</span><span class="search-label">Поиск по базе</span><kbd>Ctrl K</kbd></button><button type="button" class="icon-button" id="themeToggle" aria-label="Переключить тему" title="Переключить тему">☼</button></div></header>
 <main id="main">
 <section class="view" id="view-home" data-view="home">
-<div class="hero"><div class="hero-main"><div class="eyebrow">Практическое руководство · 18.12.2026</div><h1>Unitree G1 EDU<span>База знаний</span></h1><p class="hero-text">От настройки пульта и доступа к датчикам до автономной навигации и работы с предметами. Сначала ищем штатную функцию и готовый проект — затем пишем свой код.</p><a class="hero-action" href="#1">Перейти к руководству <span aria-hidden="true">→</span></a><a class="hero-secondary" href="#14">Каталог решений →</a></div>
+<div class="hero"><div class="hero-main"><div class="eyebrow">Практическое руководство · 18.12.2026</div><h1>Unitree G1 EDU<span>База знаний</span></h1><p class="hero-text">От настройки пульта и доступа к датчикам до автономной навигации и работы с предметами. Сначала ищем штатную функцию и готовый проект — затем пишем свой код.</p><a class="hero-action" href="#16">Начать голосовую настройку <span aria-hidden="true">→</span></a><a class="hero-secondary" href="#14">Каталог решений →</a></div>
 <div class="hero-profile"><span class="profile-label">Наш экземпляр</span><div class="profile-title">G1 EDU Professional-F</div><div class="profile-row"><span>Степени свободы</span><strong>41 DoF · 29 + 12</strong></div><div class="profile-row"><span>Кисти</span><strong>BrainCo Revo 2 Tactile ×2</strong></div><div class="profile-row"><span>Рабочий ПК</span><strong>Windows</strong></div><div class="profile-row"><span>Прошивка / SSH</span><strong>Не проверено</strong></div><a class="profile-link" href="#15">Паспорт устройства →</a></div></div>
-<div class="statstrip"><div class="stat"><strong>13</strong><span>тематических<br>глав</span></div><div class="stat"><strong>${catalogCount}</strong><span>готовых<br>решений</span></div><div class="stat"><strong>${links}</strong><span>уникальных<br>ссылок</span></div></div>
-<div class="notice"><div class="notice-icon" aria-hidden="true">i</div><div><strong>Статус исследования</strong><p>Редакция 0.2: учтена спецификация Professional-F и тактильных кистей. Проекты не устанавливались и не проверялись на нашем физическом роботе.</p></div></div>
+<div class="statstrip"><div class="stat"><strong>14</strong><span>глав и<br>практикумов</span></div><div class="stat"><strong>${catalogCount}</strong><span>готовых<br>решений</span></div><div class="stat"><strong>${links}</strong><span>уникальных<br>ссылок</span></div></div>
+<div class="notice"><div class="notice-icon" aria-hidden="true">i</div><div><strong>Статус исследования</strong><p>Редакция 0.3: добавлен практикум по голосу, речи и русскоязычному ассистенту. Проекты не устанавливались и не проверялись на нашем физическом роботе.</p></div></div>
+<div class="section-heading"><div><h2>Практические задачи</h2></div></div><a class="priority-card" href="#16"><div><span class="priority-label">Текущий приоритет</span><h3>Голосовое управление и речь на русском</h3><p>Динамик → русский WAV → микрофон → ASR → голосовой ответ</p></div><span class="priority-cta">Открыть практикум →</span></a>
 <div class="section-heading"><div><h2>Главы руководства</h2><p>Выбери нужную задачу или двигайся по порядку.</p></div></div><div class="chapter-grid">${homeCards}</div>
 <div class="section-heading"><div><h2>Справочные материалы</h2><p>Список решений и конфигурация нашего экземпляра.</p></div></div><div class="home-docs"><a class="quick-card" href="#14"><h3>Каталог репозиториев и приложений</h3><p>Сравнение готовых решений, их назначения и предварительного статуса.</p><span>Открыть каталог →</span></a><a class="quick-card" href="#15"><h3>Паспорт и журнал проверки</h3><p>Характеристики, версии ПО, неизвестные параметры и реальные результаты.</p><span>Открыть паспорт →</span></a></div>
 <div class="about-panel"><article class="prose" data-article="home">${marked.parse(about)}</article></div>
 </section>
 ${sections}
-</main><footer class="site-footer"><span>Unitree G1 EDU · исследовательская база v0.2</span><span>18 декабря 2026 г.</span></footer>
+</main><footer class="site-footer"><span>Unitree G1 EDU · исследовательская база v0.3</span><span>18 декабря 2026 г.</span></footer>
 </div>
 <dialog id="searchDialog" aria-label="Поиск по базе знаний"><div class="search-top"><span class="search-icon" aria-hidden="true">⌕</span><input id="searchInput" type="search" autocomplete="off" placeholder="Найти функцию, команду или проект…" aria-label="Поиск по базе знаний"><button type="button" id="searchClose">Esc</button></div><div class="search-status" id="searchStatus" aria-live="polite"></div><div class="search-results" id="searchResults" aria-label="Результаты поиска"></div><div class="search-footer"><span><kbd>↑</kbd> <kbd>↓</kbd> выбор&nbsp;&nbsp; <kbd>Enter</kbd> открыть</span><span>Поиск по всему тексту</span></div></dialog>
 <div class="toast" id="toast" hidden role="status"></div>

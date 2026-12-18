@@ -1,5 +1,5 @@
 # Unitree G1 EDU — практическая база знаний
-**Версия 0.2 · 18 декабря 2026 г. · Русский язык**
+**Версия 0.3 · 18 декабря 2026 г. · Русский язык**
 
 Справочник для владельца и разработчика G1 EDU: от подключения пульта до автономной доставки предметов. Правило: сначала ищем штатную функцию, затем готовый инструмент, затем пишем собственный код. Это исследовательская редакция по публичной документации, README и предоставленной владельцем спецификации Professional-F; ни один новый проект в рамках этой работы не устанавливался и не тестировался на физическом роботе.
 
@@ -19,6 +19,7 @@
 13. [Тактильные кисти BrainCo Revo 2](#13)
 14. [Каталог решений и приоритеты](#14)
 15. [Паспорт нашего экземпляра и журнал проверки](#15)
+16. [Практическая задача №1: голосовое управление и речь](#16)
 
 ### Как читать справочник
 
@@ -82,6 +83,9 @@
 
 <a id="3"></a>
 ## 3. Голосовое управление, микрофоны и динамик
+
+**Текущий приоритет:** [пошаговый практикум №1 — голосовое управление и речь на русском](#16). Здесь — обзор возможностей, там — установка, команды, готовые скрипты, варианты ASR/TTS и диагностика.
+
 
 Сначала разделим три функции: воспроизведение звука, распознавание речи, принятие решения/выполнение действия. Наличие первой не гарантирует остальные.
 
@@ -499,6 +503,13 @@ ls -l /dev/serial/by-id/ /dev/ttyUSB* 2>/dev/null
 | [g1-mocap-free-box-locomanipulation](https://github.com/learnsyslab/g1-mocap-free-box-locomanipulation) | коробка, локоманипуляция | исследовательское |
 | [Sentio OS](https://sentiorobotix.com/en/sentio-os) | Flow, голос, зрение, навыки | коммерческий продукт |
 | [g1-audio-driver](https://github.com/experientialtech/g1-audio-driver) | микрофон и звук | сторонний PulseAudio мост |
+| [Faster Whisper](https://github.com/SYSTRAN/faster-whisper) | локальное распознавание русского голоса | открытый ASR; практикум 16 |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) | локальный русский TTS | открытый проект; практикум 16 |
+| [Silero](https://github.com/snakers4/silero-models) | русский TTS | открытый проект; практикум 16 |
+| [Vosk](https://alphacephei.com/vosk/) | потоковый ASR | открытый проект; практикум 16 |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | локальный нативный ASR | открытый проект; практикум 16 |
+| [Silero VAD](https://github.com/snakers4/silero-vad) | обнаружение активности голоса | открытый проект; практикум 16 |
+| [Наши аудио-скрипты](https://github.com/Virtek17/unitree-g1-knowledge-base/tree/main/examples/voice) | тест TTS, WAV, микрофона и русского ASR | подготовлены; проверка железа впереди |
 | [Humanoid-Assistant](https://github.com/cdzlabs/Humanoid-Assistant) | голосовое управление | экспериментальное |
 | [WendyOS](https://docs.wendy.dev/latest-nightly/installation/wendy-agent-unitree-g1/) | деплой софта на PC2 | сторонний агент |
 | [Unitree MuJoCo](https://github.com/unitreerobotics/unitree_mujoco) | sim2sim и DDS | официальный симулятор |
@@ -551,3 +562,471 @@ ls -l /dev/serial/by-id/ /dev/ttyUSB* 2>/dev/null
 |---|---|---|---|---|
 | 18.12.2026 | Первичное исследование (без подключения) | Официальные материалы, README, сторонние API | Подготовлена база v0.1 | Требуется паспорт устройства |
 | 18.12.2026 | Обновление конфигурации и базы v0.2 | Комплектовочная спецификация владельца, BrainCo и Unitree | Professional-F, 41 DoF, Revo 2 Tactile ×2; добавлена глава 13 | Проверить установленный драйвер кистей и доступность тактильной телеметрии |
+| 18.12.2026 | v0.3: практикум по голосу | SDK2, WebRTC, ASR/TTS | Подготовлены инструкции и аудио-скрипты | Физические тесты ещё не запускались |
+
+<a id="16"></a>
+## 16. Практическая задача №1 — голосовое управление и речь на русском
+
+**Приоритет сейчас:** сначала добиться одного произнесённого сообщения из родного динамика G1, затем воспроизвести русскую фразу, записать голос с микрофона робота, распознать русский текст и замкнуть цикл «человек сказал → робот ответил». Управление движениями — отдельный этап после проверки речи и безопасности. Все реальные тесты на нашем Professional-F ещё впереди.
+
+### 16.1. Выбор маршрута: что запускать и какой результат ждать
+
+| Вариант | Что даёт | Что необходимо | Когда использовать |
+|---|---|---|---|
+| A. Unitree Explore | Готовый голосовой помощник, штатные фразы | Телефон, подключение к G1; интернет для облачного диалога | Самая быстрая проверка, без кода |
+| B. Unitree SDK2 Python / C++ (DDS) | Громкость, штатный TTS, звук WAV, события ASR | Ethernet или PC2, SDK2 | Рекомендуемый первый программный тест |
+| C. Unitree WebRTC SDK (сторонний) | TTS, загрузка/воспроизведение WAV/MP3, VUI/GPT | Windows или Linux, Python ≥3.10, адрес и легитимный AES-ключ | Удобно с Windows или при работающем доступе приложения |
+| D. Unitree ROS2 | C++-клиент звука, интеграция в ROS | Linux, подходящий ROS2 и unitree_ros2 | Если уже используем ROS2 |
+| E. g1-audio-driver | Микрофон и динамик в PulseAudio | PC2 Ubuntu, SDK2, мультимедиа Linux | Интеграция с готовыми программами |
+| F. Запись UDP multicast | Сырой звук родного микрофона | Ethernet/локальный IP, Python без дополнительных пакетов | Независимый ASR, русский язык |
+| G. Собственный голосовой агент | Русские команды, разговор, выбранный голос | ПК или PC2, ASR + TTS, обработчик фраз, один из выходов B/C/E | Главная конечная задача |
+| H. Штатный GPT / внешний LLM | Персона, знания, голос ассистента, диалог | Совместимая прошивка, интернет/сервер, приложение либо C | Проверить, прежде чем писать полноценный агент |
+| I. Готовые проекты | Изучение чужого решения и компонентов | Зависит от проекта | Прототипирование, не готовая гарантия |
+
+**Моя рекомендация для нашей комплектации:** B → WAV с русской фразой → F → G. A стоит попробовать параллельно. Если DDS не отвечает, C — самостоятельная альтернатива для воспроизведения. Если требуется обычное Linux-аудиоустройство, E.
+
+### 16.2. Что подготовить до подключения
+
+- G1 в физически безопасном устойчивом состоянии, рабочая штатная остановка и оператор рядом. Убрать препятствия. Для звуковых тестов не надо переводить робота в low-level, поднимать, выполнять движения, отключать баланс либо прошивать.
+- Windows-компьютер пользователя: PowerShell, Git, Python 3.11 (например через uv), OpenSSH, [FFmpeg/FFprobe](https://ffmpeg.org/download.html), наушники для проверки тестовых файлов. Можно работать с SSH на PC2 вместо установки Linux на основной ПК.
+- Уточнить версию прошивки и Explore, ревизию пульта, подключение PC2, точный интерфейс Ethernet, IP робота и громкость. Не переносить настройки A2-W на G1 без проверки.
+- PC1 (проверяемый адрес в примерах 192.168.123.161) обслуживает звук; PC2 (пример 192.168.123.164) — компьютер разработки. Подробнее [глава 6](#6). Подключение только локально; не выставлять DDS, SSH, микрофон или отладочные API в Интернет.
+- Перед проверкой отключить автоматические голосовые команды, разговорные жесты и автонавигацию в доступных штатных настройках (записать прежнее состояние). Для самостоятельного ASR выключить/ограничить штатное прослушивание, если это не прекращает микрофонный поток. Если поток выключается вместе с VUI, сначала проверить доступный режим и безопасность, не запускать дублирующие сервисы.
+- Для начала короткая тихая фраза длиной до 3 секунд, громкость 20–35 из 100. Не включать полную громкость. Звук и речь людей рядом записывать только с их согласия.
+
+**Скачать примеры из нашей энциклопедии:** [папка examples/voice с файлами](https://github.com/Virtek17/unitree-g1-knowledge-base/tree/main/examples/voice). Эти скрипты не импортируют LocoClient, arm_sdk или motor-level API. Скрипты синтаксически и частично функционально проверяются без робота; фактическое поведение на железе не подтверждено.
+
+### 16.3. A — штатный голосовой помощник в Unitree Explore
+
+1. Установить официальное приложение и руководство: [страница G1 / приложения и материалы](https://www.unitree.com/app/g1/). Подключиться к своему роботу штатным способом.
+2. По [университетскому учебному материалу](https://boardor.com/blog/chapter-7-human-robot-interaction-system) открыть Device → Data → Audio → Voice Assistant. Названия вкладок и наличие настроек могут отличаться в международной версии/прошивке.
+3. Проверить громкость, режим активации (по ключевому слову или по удержанию кнопок), включение распознавания речи (ASR), состояние офлайн-команд, имя активации и язык. Сначала выключить команды, способные привести к движению.
+4. Для проверки выбрать режим активации, произнести **не команду движения**, а короткий вопрос или приветствие. На поддерживаемых прошивках есть локальный английский/китайский ASR и TTS. Голосовой GPT требует работающего соединения с сервисом. Русский штатный офлайн-режим не подтверждён.
+5. Если доступен штатный аудиоплеер / библиотека, проверить загрузку короткого WAV или штатного аудио через соответствующее меню. Если кнопки загрузки отсутствуют, воспользоваться вариантом B или C.
+6. В учебной статье указано переключение режима сочетанием L1+L2; сторонняя документация более новой реализации VUI указывает L2+Select для разговора по кнопке. Не нажимать комбинации наугад: проверить таблицу пульта конкретной прошивки (глава 1). Английское имя активации в новой документации — robot, оно изменяемое.
+7. Зафиксировать, срабатывает ли активация, возникает ли текст ASR, слышно ли ответ и нужен ли интернет. Если приложение не показывает русский язык, не пытаться прошить робота ради языка — используем внешний TTS/ASR.
+
+**Не путать:** имя активации — не команда; ASR — не интеллект; TTS — чтение переданного текста; офлайн-команды — функция штатной прошивки; облачный GPT — отдельный диалоговый сервис.
+
+### 16.4. B — официальное SDK2: заставить G1 произнести фразу
+
+Источники: [SDK2 Python](https://github.com/unitreerobotics/unitree_sdk2_python), [AudioClient Python](https://github.com/unitreerobotics/unitree_sdk2_python/blob/master/unitree_sdk2py/g1/audio/g1_audio_client.py), [C++ AudioClient](https://github.com/unitreerobotics/unitree_sdk2/blob/main/include/unitree/robot/g1/audio/g1_audio_client.hpp).
+
+**Важно:** [официальный Python-аудиодемо](https://github.com/unitreerobotics/unitree_sdk2_python/blob/master/example/g1/audio/g1_audio_client_example.py) вызывает WaveHand и меняет LED/громкость. Не запускаем этот файл целиком ради аудио. В наших примерах только звук.
+
+#### 1. Подключение с Windows к PC2
+
+В PowerShell, после настройки статического IP на нужном физическом адаптере (глава 6):
+
+```powershell
+Get-NetIPConfiguration
+ping 192.168.123.164
+Test-NetConnection 192.168.123.164 -Port 22
+ssh unitree@192.168.123.164
+```
+
+Адреса и SSH-имя в примере — типовые, не обнаруженные на нашем G1. Использовать фактически выданные данные; не перебираем пароли.
+
+На PC2 сначала читаем, ничего не меняя:
+
+```bash
+uname -m
+cat /etc/os-release
+python3 --version
+ip -br -4 addr
+ip route get 192.168.123.161
+python3 -c "from unitree_sdk2py.g1.audio.g1_audio_client import AudioClient; print('AudioClient import OK')"
+```
+
+В ответе ip route get найти dev и src: это подсказка к интерфейсу и локальному IPv4 для подключения. Пример eth0 не универсален. Если Python-модуль уже установлен — использовать предоставленное рабочее окружение. Если нет, сначала сверить инструкции для своей ОС/архитектуры; на PC2 создать отдельное окружение, не заменять системный Python и заводскую SDK.
+
+```bash
+# Пример для отдельного окружения Linux, если SDK не установлен.
+# Нужен доступ к официальному репозиторию и совместимый CycloneDDS.
+mkdir -p ~/g1_voice
+python3 -m venv ~/g1_voice/.venv
+source ~/g1_voice/.venv/bin/activate
+git clone https://github.com/unitreerobotics/unitree_sdk2_python.git ~/g1_voice/sdk2
+cd ~/g1_voice/sdk2
+git rev-parse HEAD
+python -m pip install -e .
+```
+
+SDK Python в проверенном setup.py требует cyclonedds==0.10.2. При ошибке Could not locate cyclonedds следовать [FAQ SDK](https://github.com/unitreerobotics/unitree_sdk2_python#faq): совместимая сборка CycloneDDS и переменная CYCLONEDDS_HOME/CMAKE_PREFIX_PATH. Не обновлять системный DDS/ROS на PC2 ради установки. Если PC2 без интернета — использовать подготовленные пакеты на совместимой машине или отдельный Linux-ПК в сети робота. На Windows нативный DDS зависит от установки CycloneDDS/интерфейсов: рекомендуем PC2 через SSH либо проверенный Linux, не обещаем, что WSL2 NAT пропустит multicast.
+
+#### 2. Загрузить готовые примеры
+
+На Windows в PowerShell (не внутри SSH):
+
+```powershell
+git clone https://github.com/Virtek17/unitree-g1-knowledge-base.git
+cd unitree-g1-knowledge-base
+ssh unitree@192.168.123.164 "mkdir -p ~/g1_voice"
+scp .\examples\voice\dds_voice.py .\examples\voice\record_mic.py unitree@192.168.123.164:~/g1_voice/
+```
+
+При наличии репозитория не клонировать заново: открыть существующую папку и обновить свою рабочую копию согласованным способом. Если SSH другой — заменить в командах.
+
+#### 3. Проверить громкость и TTS
+
+На PC2, из подтверждённого окружения (eth0 заменить фактическим интерфейсом):
+
+```bash
+cd ~/g1_voice
+python3 dds_voice.py --interface eth0 volume
+python3 dds_voice.py --interface eth0 volume --set 25
+python3 dds_voice.py --interface eth0 tts "Hello, I am G1." --speaker 1
+```
+
+Ответ GetVolume с кодом 0 означает доступ к аудиосервису, но не гарантирует исправность динамика. SetVolume меняет сохраняемую настройку — запиши прежнее значение, верни его после теста при необходимости. Встроенный TTS: speaker_id 0 — китайский, 1 — английский в официальном C++ примере. Не придумывать идентификатор русского голоса. Код 0 TtsMaker означает принятие запроса, а не физически услышанный звук.
+
+Минимальная логика (после ручной проверки громкости и сети):
+
+```python
+from unitree_sdk2py.core.channel import ChannelFactoryInitialize
+from unitree_sdk2py.g1.audio.g1_audio_client import AudioClient
+
+ChannelFactoryInitialize(0, "eth0")  # заменить интерфейс
+audio = AudioClient()
+audio.SetTimeout(10.0)
+audio.Init()
+code, volume = audio.GetVolume()
+print(code, volume)
+if code == 0 and 1 <= volume.get("volume", 0) <= 50:
+    print(audio.TtsMaker("Hello, I am G1.", 1))
+```
+
+[Наш dds_voice.py](https://github.com/Virtek17/unitree-g1-knowledge-base/blob/main/examples/voice/dds_voice.py) аккуратно проверяет формат файла, громкость, коды возврата и не обращается к контроллеру движения.
+
+#### 4. Русская речь из своего WAV
+
+Самый надёжный **по архитектуре**, а не уже проверенный физически способ: создать русскую фразу независимо от Unitree, затем передать WAV на его динамик.
+
+Подготовить источник: записать свой голос в стандартном приложении, взять синтез из Google AI Studio, Piper, Silero или другого TTS (подробности ниже). Не использовать чужой голос без разрешения. В Windows PowerShell, где установлен FFmpeg:
+
+```powershell
+ffmpeg -i .\greeting.mp3 -ac 1 -ar 16000 -c:a pcm_s16le .\greeting_g1.wav
+ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bits_per_sample -of default=nw=1 .\greeting_g1.wav
+scp .\greeting_g1.wav unitree@192.168.123.164:~/g1_voice/
+```
+
+Если исходник WAV, указать его вместо greeting.mp3. Для прямого SDK используем 16 кГц, mono, signed PCM16 little endian. В WAV есть заголовок; PlayStream получает **только PCM-данные**, не целый файл. Не отправлять MP3 через PlayStream. Если FFmpeg нет, установить из [официального списка сборок](https://ffmpeg.org/download.html) и проверить ffmpeg -version.
+
+На PC2:
+
+```bash
+cd ~/g1_voice
+python3 dds_voice.py --interface eth0 play greeting_g1.wav
+```
+
+Альтернатива — [готовый официальный WAV-only пример](https://github.com/unitreerobotics/unitree_sdk2_python/blob/master/example/g1/audio/g1_audio_client_play_wav.py):
+
+```bash
+# Если официальный SDK уже клонирован в указанную папку:
+cd ~/g1_voice/sdk2
+python3 example/g1/audio/g1_audio_client_play_wav.py eth0 ~/g1_voice/greeting_g1.wav
+```
+
+Сверить установленную ревизию SDK: на старой версии файла может не быть. Если конец фразы обрезается, наш пример оставляет время на фактическое воспроизведение после отправки чанков; задержки и буфер всё равно проверить на реальном G1. Для первого теста хватит 1–3 секунд.
+
+#### 5. Слушать штатный ASR без управления движениями
+
+На PC2 в активном окружении SDK:
+
+```bash
+python3 dds_voice.py --interface eth0 listen-asr --seconds 20
+```
+
+Подписка на rt/audio_msg (IDL std_msgs.msg.dds_.String_). В безопасном режиме штатной активации произнести английскую/китайскую фразу. В консоли должен появиться payload распознанной речи, формат зависит от прошивки. Это **не сырые сэмплы микрофона**. Если нет сообщений, проверить ASR/VUI, выбранный интерфейс и голосовой сервис, не включать двигательные голосовые команды. DDS-сервис voice содержит идентификатор ASR 1002, однако одной регистрации API недостаточно для доказательства работающего RPC; официальный C++ пример показывает именно подписку на rt/audio_msg.
+
+### 16.5. C — без DDS/CycloneDDS на Windows: Unitree WebRTC SDK
+
+[Репозиторий](https://github.com/legion1581/unitree_webrtc_sdk), [подключение G1](https://legion1581.github.io/unitree_webrtc_sdk/g1/guide/), [Audio & VUI](https://legion1581.github.io/unitree_webrtc_sdk/g1/audio/), [Audio Hub](https://legion1581.github.io/unitree_webrtc_sdk/g1/audio-hub/), [GPT](https://legion1581.github.io/unitree_webrtc_sdk/g1/gpt/). Проект сторонний, работает через сервисы G1 на поддерживаемой прошивке. Нужен AES-128 ключ устройства (32 hex-символа), полученный легитимно при штатном сопряжении/от поставщика. Не угадывать ключи и не извлекать данные из чужих устройств. Не коммитить ключ, QR и токены.
+
+В PowerShell с Python 3.11 и uv, из репозитория с нашими примерами:
+
+```powershell
+uv venv --python 3.11 .venv-voice
+```
+
+Установить зависимости через uv (pip внутри окружения не требуется):
+
+```powershell
+uv pip install --python .\.venv-voice\Scripts\python.exe "unitree-webrtc-sdk[audio]"
+.\.venv-voice\Scripts\python.exe .\examples\voice\webrtc_voice.py --ip 192.168.123.161 status
+.\.venv-voice\Scripts\python.exe .\examples\voice\webrtc_voice.py --ip 192.168.123.161 volume --set 25
+.\.venv-voice\Scripts\python.exe .\examples\voice\webrtc_voice.py --ip 192.168.123.161 tts "Hello, I am G1."
+.\.venv-voice\Scripts\python.exe .\examples\voice\webrtc_voice.py --ip 192.168.123.161 play .\greeting_g1.wav
+```
+
+Каждый запуск попросит ключ скрытым вводом, если он не задан в переменной окружения G1_AES_KEY. Используем фактический доступный адрес G1 через Ethernet, Wi-Fi или локальную сеть; адрес 192.168.123.161 — пример. Не включаем облачный удалённый доступ ради локального теста. [Наш WebRTC-скрипт](https://github.com/Virtek17/unitree-g1-knowledge-base/blob/main/examples/voice/webrtc_voice.py).
+
+- AudioClient.TtsMaker — встроенный локальный китайский/английский TTS.
+- AudioPlayer.Play — преобразование аудио, загрузка, воспроизведение и (по умолчанию) удаление только загруженного временного файла. keep=True сохраняет файл в библиотеке, удобно для повторного запуска заранее записанных фраз. Лимиты документации Audio Hub: WAV 16 кГц mono PCM16, не более 10 МБ и 3 минут.
+- AudioHubClient позволяет перечислить аудиофайлы, загрузить, воспроизвести по UUID, переименовать и удалить именно выбранную запись. Не удалять системную/пользовательскую библиотеку. Схема по шагам и сигнатуры в [Audio Hub](https://legion1581.github.io/unitree_webrtc_sdk/g1/audio-hub/).
+- PlayWavFile(path) играет уже доступный сервису файл по абсолютному пути на роботе. Путь к файлу на PC2 не обязан быть доступен голосовому процессу PC1: не пытаться переносить файлы на системные разделы PC1; проще AudioHub или DDS.
+- PlayStream (бинарная передача DDS) в описанной WebRTC реализации не поддерживается. Обычный WebRTC audio track на G1 не передаёт микрофон и звук к динамику; не использовать Go2 AudioReceiver или media.AudioPlayer. Для микрофона — F или E. [G1 Media](https://legion1581.github.io/unitree_webrtc_sdk/g1/media/).
+
+#### Управление голосовыми настройками через WebRTC
+
+После соединения как в нашем скрипте можно прочитать состояние без его изменения:
+
+| Getter | Setter | Назначение |
+|---|---|---|
+| GetVolume | SetVolume(25) | Громкость 0–100, хранится |
+| GetWakeupName | SetWakeupName(en_name="robby") | Имя активации, китайское/английское |
+| GetVuiMode | SetVuiMode(mode) | 1 — ключевое слово, 2 — push-to-talk, 3 — off |
+| GetAsrEnable | SetAsrEnable(1) | Распознавание, по документации до перезагрузки |
+| GetOfflineVoiceEnable | SetOfflineVoiceEnable(0) | 0 отключает штатные офлайн-команды; 1 включает (может вызвать движения) |
+
+Это дополнительные методы стороннего SDK, не гарантированно присутствующие в официальном Python AudioClient. Сначала status, записать исходные значения, менять одно свойство в безопасном состоянии, сверять результат и возвращать прежнее после теста. Для теста ASR допускается режим push-to-talk и выключенные команды движения, если это подтверждено на модели. Не запускать произвольные голосовые команды.
+
+### 16.6. D — официальные C++ SDK2 и ROS2
+
+Если разработку ведём в C++, [unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2) содержит [C++ audio пример](https://github.com/unitreerobotics/unitree_sdk2/blob/main/example/g1/audio/g1_audio_client_example.cpp), включающий TTS, WAV PlayStream, ASR-подписку и multicast-микрофон. Использовать его как референс, а не готовый бездумный запуск: он выставляет громкость 100, меняет LED, записывает микрофон и остаётся работать в цикле.
+
+Класс в заголовке unitree/robot/g1/audio/g1_audio_client.hpp: инициализировать ChannelFactory с DDS domain 0 и подтверждённым сетевым интерфейсом, создать AudioClient, Init, GetVolume, TtsMaker; затем отдельно PlayStream с PCM. Собирать по README SDK, сверить архитектуру PC2. Для остановки передавать имя приложения в PlayStop.
+
+[Unitree ROS2](https://github.com/unitreerobotics/unitree_ros2) содержит [g1/audio_client/g1_audio_client_example.cpp](https://github.com/unitreerobotics/unitree_ros2/blob/master/example/src/src/g1/audio_client/g1_audio_client_example.cpp). Подходит, когда ROS2 уже установлен. Вариант проверяет WAV и отправляет его через аудиоклиент; оригинал также выставляет громкость 100. Сначала собрать соответствующий workspace по README и адаптировать пример, оставив только нужные вызовы и тихую громкость. Не придумывать ROS2-топик /tts: управление аудио реализовано RPC-сервисом, а ROS2 transport требует совместимых DDS типов, домена и конфигурации.
+
+### 16.7. F — получить звук с родных микрофонов G1 (без распознавания)
+
+Это важное открытие: официальный C++ пример SDK2 содержит приём микрофонного потока UDP multicast. Адрес 239.168.123.161, порт 5555, 16 000 Гц, один канал, 16-бит signed PCM LE. Это групповой адрес, не IP, к которому нужно подключаться по SSH. [Официальный C++ файл](https://github.com/unitreerobotics/unitree_sdk2/blob/main/example/g1/audio/g1_audio_client_example.cpp), [обсуждение Python](https://github.com/unitreerobotics/unitree_sdk2_python/issues/96), [PR с записью](https://github.com/unitreerobotics/unitree_sdk2_python/pull/133).
+
+Скрипт [record_mic.py](https://github.com/Virtek17/unitree-g1-knowledge-base/blob/main/examples/voice/record_mic.py) использует только стандартную библиотеку Python. Ставит лимит длительности и таймаут. Не меняет сервисы робота. Записывает ровно требуемый объём принятых PCM; UDP может терять пакеты, это не синхронизированная студийная запись.
+
+**На PC2 (рекомендуемый первый тест):**
+
+```bash
+cd ~/g1_voice
+ip -br -4 addr
+# Подставить свой реальный локальный IP интерфейса к PC1:
+python3 record_mic.py --local-ip 192.168.123.164 --seconds 5 --out mic.wav
+```
+
+В Windows PowerShell скачать запись:
+
+```powershell
+scp unitree@192.168.123.164:~/g1_voice/mic.wav .\mic.wav
+ffprobe -v error -show_streams .\mic.wav
+```
+
+Открыть файл в аудиоплеере, произнести следующий тест и записать под другим именем. Если сеть позволяет принимать multicast напрямую на Windows — попробовать тот же скрипт с IP Windows-адаптера (например 192.168.123.100):
+
+```powershell
+python .\examples\voice\record_mic.py --local-ip 192.168.123.100 --seconds 5 --out mic_windows.wav
+```
+
+Если Python не установлен глобально, использовать интерпретатор .venv-voice. Можно фильтровать отправителя параметром --source-ip после определения адреса PC1; не навязывать примерный адрес до проверки. Если таймаут — посмотреть IP, VLAN/сетевой интерфейс, multicast-маршруты, статус voice-сервиса и Wireshark с фильтром udp.port == 5555; не отключать весь брандмауэр. На PC2 tcpdump, если установлен и разрешён администратором: sudo tcpdump -ni eth0 udp port 5555. Тишина в записи и отсутствие пакетов — разные неисправности. Если поток не доступен, временно использовать микрофон ноутбука для отладки ASR, продолжая вывод через родной динамик G1.
+
+### 16.8. E — g1-audio-driver: виртуальные аудиоустройства на PC2
+
+[Репозиторий experientialtech/g1-audio-driver](https://github.com/experientialtech/g1-audio-driver). Сторонний мост: микрофон → UDP → PulseAudio source g1_microphone, звук приложения → PulseAudio sink g1_speaker → DDS PlayStream. Соответственно можно работать через знакомый мультимедийный стек, а не переписывать транспорт. Параметры, заявленные автором: s16le / 16000 Hz / mono, PC2 Ubuntu 20.04, SDK2, PulseAudio с pipe-модулями. Проверить фактическую ОС, пользователя и PulseAudio нашего PC2.
+
+Сначала read-only:
+
+```bash
+pactl info
+pactl list short sources
+pactl list short sinks
+git clone https://github.com/experientialtech/g1-audio-driver.git ~/g1-audio-driver
+cd ~/g1-audio-driver
+git rev-parse HEAD
+less README.md
+less install.sh
+```
+
+Оригинальная инструкция предлагает ./install.sh --start. Скрипт изменяет окружение и запускает драйвер; **не выполнять**, пока не проверены его действия, зависимости, работа существующих сервисов, способ остановки и удаления. Не устанавливать второй драйвер одновременно с другим активным мостом. Использовать проверенную ревизию и официальный README. После согласованного запуска:
+
+```bash
+pactl list short sources
+pactl list short sinks
+# Запись — Ctrl+C через 5 секунд (если утилита доступна):
+parecord --device=g1_microphone --file-format=wav --format=s16le --rate=16000 --channels=1 mic_pulse.wav
+paplay --device=g1_speaker greeting_g1.wav
+```
+
+Громкость предварительно проверяется на роботе. Эти команды не должны запускаться во время штатного разговора. Преимущество — стандартный звук для локального приложения, браузера/OBS при наличии поддерживаемой среды. Это не приложение Windows, виртуальные устройства возникают на Linux PC2. Не обещаем, что штатное шумоподавление, echo cancellation и аппаратные каналы доступны по отдельности.
+
+### 16.9. G — сделать русский голос: чем генерировать WAV
+
+| Инструмент | Интернет | Что выбрать |
+|---|---|---|
+| Запись человека | Нет | Самый быстрый первый русский звук; WAV или MP3 преобразовать FFmpeg |
+| [Piper (OHF-Voice)](https://github.com/OHF-Voice/piper1-gpl) | Только скачать пакеты и голос | Локальный TTS на CPU; русский голос, удобно для автоматического ответа |
+| [Silero TTS](https://github.com/snakers4/silero-models) | Только загрузить модель | Русские голоса, PyTorch; ресурснее Piper |
+| [Google AI Studio / Gemini TTS](https://ai.google.dev/gemini-api/docs/speech-generation) | Да | Эмоциональная озвучка заготовленных фраз; нам уже знаком по роликам |
+| [Yandex SpeechKit](https://yandex.cloud/ru/docs/speechkit/) | Да | Облачный русский ASR/TTS |
+| [ElevenLabs TTS](https://elevenlabs.io/docs/overview/capabilities/text-to-speech) | Да | Многоязычные голоса, озвучка; проверить тариф и права |
+| [OpenAI Audio TTS](https://developers.openai.com/api/docs/guides/text-to-speech) | Да | API синтеза, в том числе русский; аудио затем преобразовать |
+| Встроенный TTS G1 | Для документированных локальных языков нет | Только английский/китайский подтверждены примерами |
+
+Облачный сервис может быть платным, иметь ограничения региона и конфиденциальности. Проверить доступность, стоимость и условия обработки аудио. Не передавать запись окружающих облачным сервисам без согласия. Хранить ключи вне GitHub, передавать через защищённые переменные окружения, соблюдать правила использования синтетических голосов. Клонирование реального голоса — только с разрешения владельца голоса.
+
+#### Piper (локальный, рекомендуем для первого полностью русского цикла)
+
+В Windows с запущенным PowerShell, в отдельном окружении .venv-voice (если его ещё нет: uv venv --python 3.11 .venv-voice):
+
+```powershell
+uv pip install --python .\.venv-voice\Scripts\python.exe "piper-tts>=1.5"
+.\.venv-voice\Scripts\python.exe -m piper_tts.download_voices ru_RU-dmitri-medium
+.\.venv-voice\Scripts\python.exe -m piper_tts -m ru_RU-dmitri-medium -f hello_raw.wav -- "Привет! Я робот Джи один."
+ffmpeg -i hello_raw.wav -ac 1 -ar 16000 -c:a pcm_s16le hello_g1.wav
+```
+
+Сверять CLI с [актуальным руководством Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md). Русский [dmitri-medium](https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/dmitri/medium) требует Piper 1.5 или новее в актуальной карточке. Модель ONNX и одноимённый JSON должны быть рядом; их можно скачать с карточки вручную, если download_voices не сработал. Для другого голоса посмотреть каталог, лицензию конкретной модели и список доступных голосов; используем актуальный форк, а не устаревшие инструкции V1. Конвертация обязательна, поскольку исходная частота модели может отличаться.
+
+#### Silero (локальный TTS, альтернатива)
+
+Установить PyTorch CPU по [инструкциям PyTorch](https://pytorch.org/get-started/locally/) и Silero по [README](https://github.com/snakers4/silero-models), в отдельное окружение. Сначала проверить на Windows/внешнем ПК, не перегружать PC2. Пример по форме текущего v5_ru:
+
+```python
+import torch
+import numpy as np
+import wave
+model, _ = torch.hub.load("snakers4/silero-models", "silero_tts",
+                          language="ru", speaker="v5_ru")
+model.to(torch.device("cpu"))
+audio = model.apply_tts(text="Привет! Я робот Джи один.",
+                        speaker="xenia", sample_rate=24000)
+pcm = (np.clip(audio.detach().cpu().numpy(), -1, 1) * 32767).astype("<i2")
+with wave.open("silero_raw.wav", "wb") as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(24000)
+    w.writeframes(pcm.tobytes())
+```
+
+Torch Hub загружает код/модель; проверить источник, версию/commit и лицензию до установки. Затем FFmpeg → 16 kHz и вариант B/C/E. На старых моделях допустимые sample_rate и speaker отличны. Для облачных вариантов сначала подготовить одну фразу через официальный UI или API, скачать аудиофайл (или сохранить PCM с корректным заголовком WAV по документации), привести к формату G1 и проиграть тем же путём. Для следующего шага подключить TTS API из бэкенда, а не из публичного HTML.
+
+### 16.10. G — распознавание русского голоса: чем слушать
+
+| Инструмент | Преимущество / ограничения | Подключение |
+|---|---|---|
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Whisper через CTranslate2, CPU int8/GPU, многоязычность; первый выбор для фраз | pip/uv, load small/base (не .en), language="ru" |
+| [Whisper](https://github.com/openai/whisper) | Оригинальный ASR, локальное выполнение, PyTorch и FFmpeg | pip install openai-whisper; модель multilingual |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | Нативная C/C++ реализация, можно использовать на CPU; отдельные модели | сборка и модели по README |
+| [Vosk](https://alphacephei.com/vosk/) | Лёгкий потоковый ASR, локально, ограничение словаря | pip install vosk, [русские модели](https://alphacephei.com/vosk/models), начать с vosk-model-small-ru-0.22 |
+| [OpenAI Speech-to-text](https://developers.openai.com/api/docs/guides/speech-to-text) | Облачная транскрипция, если разрешено и доступно | Отправить согласованный аудиофайл на собственном бэкенде |
+| Yandex SpeechKit | Русский облачный потоковый/файловый ASR | По официальной REST/gRPC документации |
+| Родной ASR G1 | Штатный английский/китайский, результат DDS | rt/audio_msg; русский не подтверждён |
+
+Учитывать задержку, шум приводов, эхо динамика, точность имён и коротких команд. Встроенный поток родного микрофона mono не равен прямому доступу ко всем микрофонам по отдельности. Модели могут работать на PC2, но 100 TOPS устройства не гарантируют производительность. Сначала внешний ПК, затем переносить только протестированные компоненты.
+
+#### Первый полностью русский цикл (без движения)
+
+1. Записать mic.wav (глава 16.7; либо через микрофон Windows).
+2. На Windows, в репозитории и venv:
+
+```powershell
+uv pip install --python .\.venv-voice\Scripts\python.exe faster-whisper
+.\.venv-voice\Scripts\python.exe .\examples\voice\russian_reply.py .\mic.wav --model small --out reply.txt
+Get-Content .\reply.txt -Encoding UTF8
+```
+
+При первом создании модели faster-whisper требуется загрузка весов; для полностью автономной работы сохранить модель локально и передать её путь в --model. Скрипт [russian_reply.py](https://github.com/Virtek17/unitree-g1-knowledge-base/blob/main/examples/voice/russian_reply.py) распознаёт русский, сравнивает нормализованный текст с закрытым списком фраз и пишет ответ UTF-8. Не генерирует и не исполняет моторные команды.
+
+3. Подготовить заранее скачанный Piper-голос из 16.9:
+
+```powershell
+.\.venv-voice\Scripts\python.exe -m piper_tts -m ru_RU-dmitri-medium --input-file reply.txt -f reply_raw.wav
+ffmpeg -i reply_raw.wav -ac 1 -ar 16000 -c:a pcm_s16le reply_g1.wav
+scp .\reply_g1.wav unitree@192.168.123.164:~/g1_voice/
+```
+
+4. На PC2: python3 ~/g1_voice/dds_voice.py --interface eth0 play ~/g1_voice/reply_g1.wav. Либо напрямую через WebRTC AudioPlayer со своего Windows. Смотри, что сказано, распознано, сгенерировано и физически произнесено. Повторить с «Привет», «Поздоровайся», «Как тебя зовут», «Что ты умеешь», «Статус» и неизвестной фразой. Неизвестная команда должна дать нейтральный ответ, без действий.
+
+#### Как превратить это в постоянный голосовой интерфейс
+
+Микрофон G1 или внешний → короткий PCM-буфер/запись → VAD (обнаружение речи) → ASR → распознавание разрешённого намерения / диалоговая модель → TTS → очередь воспроизведения PCM. Для VAD использовать встроенный vad_filter faster-whisper, [Silero VAD](https://github.com/snakers4/silero-vad) или проверенную запись по кнопке. Для wake word исследовать [openWakeWord](https://github.com/dscripka/openWakeWord): готовую русскую модель не предполагаем, сначала push-to-talk или собственная проверенная модель. Для потокового Vosk подавать PCM16 16 kHz, KaldiRecognizer и допускать только финальный результат; примеры в [vosk-api](https://github.com/alphacep/vosk-api).
+
+Первый автоматический сервер — последовательный, без одновременного распознавания собственной речи. Состояния IDLE → LISTENING → THINKING → SPEAKING → IDLE; на SPEAKING не выполнять ASR-команды. Для определения окончания речи можно слушать rt/audio_msg/filter (на совместимых прошивках из стороннего SDK), ждать подтверждённый переход 1→0 или ограниченный timeout, не начинать следующий диалог без проверки. Сбросить очередь при остановке и сетевой ошибке.
+
+Внешнее свободное общение: текст распознавания передавать локальной LLM (например [Ollama](https://ollama.com/) на ПК с подходящей моделью), либо разрешённому облачному API (OpenAI, Yandex, Gemini и т.д.). Ответ сначала текст, затем TTS. Для задачи «робот говорит по-русски» LLM вообще необязательна.
+
+**Голосовые команды двигаться — потом:** отделить speech-only intent от motor intent. LLM возвращает предложенное намерение из закрытой схемы, не Python-код и не произвольный DDS payload. Для неизвестных/неполных фраз — отказ от движения. Для навыка движения — независимая проверка состояния робота, ограничений, коллизий и подтверждение оператором. Голосовое «стой» — дополнительная функция, не замена аппаратному/штатному останову. Ни один скрипт этой главы не запускает движение.
+
+### 16.11. H — штатный GPT, собственная персона и интеграция LLM
+
+Если в Explore подключён разговорный помощник, сначала проверить разговор без изменения конфигурации. [Документация стороннего GptClient](https://legion1581.github.io/unitree_webrtc_sdk/g1/gpt/) показывает:
+
+| Функция | Метод | Что проверить |
+|---|---|---|
+| Текстовый вопрос | AskText(text), Ask(text) | Есть ли ответ и говорит ли G1; вопрос может обрабатываться как голосовая команда |
+| Дословное озвучивание | Say(text) | Голос ассистента, наличие русский/интернет не гарантировано |
+| Персона | GetRole / SetRole | Сохранить исходное имя/настройки |
+| Список голосов | GetTuneList / GetTune / SetTune | Использовать реальные speaker_id, не угадывать |
+| Жесты при речи | SetGesture(0) | Выключить жесты для речи; исходное состояние сверить в приложении |
+| Автонавигация | GetAutoNav / SetAutoNav(0) | Выключить перед пробой диалога; записать прежнее состояние |
+| Знания | GetKnowledgeTemplate / GetKnowledge / UploadKnowledge(uid, content) | Публичный тестовый Markdown, уникальный uid; не перезаписывать существующее |
+| Привязка своего LLM | GetLlmApi / UpdateLlmApi | Параметры enable, websocket, api, token; требуется протокол версии прошивки |
+
+**Порядок:** прочитать доступность функций и безопасные исходные настройки, выключить разговорные жесты и автонавигацию через поддерживаемый интерфейс, не отправлять вопросы, пока нет подтверждения безопасного режима. После штатного теста можно проверить только дословное Say с нейтральным приветствием, используя GptClient после WebRTC соединения (как в 16.5). Поддержку русского проверять фактической фразой, не считать гарантированной.
+
+```python
+# Только после проверенного соединения и безопасного отключения жестов/автонавигации.
+from unitree_webrtc_sdk.g1.gpt.gpt_client import GptClient
+gpt = GptClient()
+gpt.Init()
+print("Role:", gpt.GetRole())
+print("Voices:", gpt.GetTuneList())
+print("Auto navigation:", gpt.GetAutoNav())
+# Отдельным явным действием после согласования:
+# gpt.Say("Привет! Я робот Джи один.")
+```
+
+В отличие от встроенного offline TtsMaker, Say использует голос ассистента. События ответа публикуются на rt/gptflowfeedback, типы/состояния описаны в документации. Сохранение персона/знаний/LLM вызывает переподключение. Если меняем конфиг, сделать резервную копию (без секретов в логах).
+
+GetLlmApi может вернуть действующий токен открытым текстом — **не печатать** его, не хранить в Markdown и не отправлять на GitHub. Не подставлять произвольный OpenAI-compatible endpoint без подтверждения формата запросов, websocket, аутентификации и поддержки модели. Пока протокол интеграции конкретной прошивки не установлен, рабочая альтернатива — наш внешний агент с собственной ASR/TTS и явным контролем задач. [Учебный проект по native interaction и внешним LLM](https://github.com/Whu-BrainLab/Embodied-AI-Tutorial), [глава 7](https://boardor.com/blog/chapter-7-human-robot-interaction-system). Учебный материал не равен официальной гарантии на нашем G1.
+
+### 16.12. I — ещё готовые проекты и визуальные варианты
+
+| Инструмент | Как использовать и что не обещаем |
+|---|---|
+| [Humanoid-Assistant](https://github.com/cdzlabs/Humanoid-Assistant) | Пример голосового интерфейса и преобразования текста в действия G1 на основе Cadenza. Изучить ASR и intent, сначала симуляция, не запускать моторные навыки автоматически |
+| [g1-audio-driver](https://github.com/experientialtech/g1-audio-driver) | Готовый мост аудиоустройств, вариант E |
+| [Unitree WebRTC SDK](https://github.com/legion1581/unitree_webrtc_sdk) | Готовые клиенты голосового ассистента, аудиобиблиотеки, GPT, вариант C/H |
+| [Unitree ROS2](https://github.com/unitreerobotics/unitree_ros2) | Примеры аудиоклиента, вариант D |
+| [Sentio OS](https://sentiorobotix.com/en/sentio-os) | Коммерческий визуальный конструктор, голос/навыки; уточнить поддержку G1 Professional-F, BrainCo, русского, наличие лицензии, реальный способ подключения |
+| [Node-RED](https://nodered.org/) | Визуальный конструктор внешнего пайплайна с HTTP/MQTT. Наш бэкенд предоставляет исключительно аудио API; готовый node именно для G1 не подтверждён |
+| [Home Assistant Assist](https://www.home-assistant.io/voice_control/) | Готовый экосистемный голосовой пайплайн, локальные ASR/TTS-сервисы возможны; требуется свой мост к G1, не штатный продукт Unitree |
+| [Whisper.cpp](https://github.com/ggml-org/whisper.cpp) / Vosk / faster-whisper | Сменные реализации распознавания |
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) / Silero | Сменные локальные движки озвучки |
+
+На старте не применять к G1 репозитории Go2/A2-W, напрямую управляющие движениями или системными сервисами другой модели. Даже новые демонстрации производителя с голосовым генератором движений не доказывают, что он общедоступен как готовая кнопка или SDK.
+
+### 16.13. Таблица неисправностей
+
+| Что видим | Что проверяем по порядку |
+|---|---|
+| Нет SSH | Кабель, IP/маска, ping, TCP22, аккаунт, правильный PC2; не сбрасывать прошивку |
+| SDK не импортируется | Правильный Python, версия SDK, CycloneDDS, отдельный venv; возможно уже есть заводское окружение |
+| GetVolume timeout | DDS domain 0 и интерфейс, локальная сеть, голосовой сервис, соответствие SDK/прошивки. Не менять системный PC1 |
+| GetVolume есть, TTS молчит | Громкость, активность другой речи, speaker_id 0/1, состояние динамика, повтор через WAV |
+| TTS говорит странно по-русски | Встроенная языковая модель; сделать WAV внешним русским TTS |
+| PlayStream не играет или обрывается | PCM16 mono 16 kHz, корректный WAV, малый тестовый файл, код RPC, задержка и буфер; не передавать заголовок WAV или MP3 |
+| WebRTC не соединяется | Адрес, локальный маршрут/сессия, AES-ключ, прошивка, версия SDK; попробовать DDS |
+| Audio Hub код -1/-2/100 | Размер/длина, повтор имени, доступность файла, ответ voice; документация Audio Hub |
+| Нет событий rt/audio_msg | VUI/ASR активны, язык, интерфейс, безопасный режим активации; сырой микрофон отдельно |
+| Нет UDP:5555 | Проверить локальный IP, источник, multicast и voice-сервис, Wireshark, попробовать PC2; не отключать защиту сети |
+| WAV из микрофона тихий/шумный | Записать в тишине, проверить амплитуду, расстояние, моторный шум, отсутствие собственной речи робота |
+| ASR слышит ответ робота | Не слушать команды во время SPEAKING, очередь, VAD, push-to-talk |
+| Русский текст неточный | Многоязычная модель (не .en), language="ru", уровень шума, список разрешённых фраз; не выполнять действие из сомнительного распознавания |
+| GPT не отвечает | Проверить облачный сервис/доступ/язык/регион; не обновлять прошивку без плана, внешний агент как запасной |
+
+### 16.14. Чек-лист ближайшей рабочей сессии
+
+| № | Готово, когда | Статус |
+|---|---|---|
+| 1 | Зафиксированы версия прошивки, Explore, IP PC2, интерфейс | Не проверено |
+| 2 | Через приложение слышен штатный звук или ответ | Не проверено |
+| 3 | DDS GetVolume или WebRTC GetVolume возвращает 0 | Не проверено |
+| 4 | G1 произносит английскую тестовую фразу без движения | Не проверено |
+| 5 | G1 воспроизводит наш русский WAV целиком | Не проверено; первая ключевая цель |
+| 6 | Сохранён и прослушан WAV родного микрофона | Не проверено |
+| 7 | Распознаются русские фразы на ПК | Не проверено |
+| 8 | G1 отвечает на 5 безопасных русских фраз и отказывает неизвестной | Не проверено |
+| 9 | Проверка команд при шуме, в паузах и на фоне собственной речи; ни одного непреднамеренного действия | Не проверено |
+| 10 | Выбран способ штатных голосовых действий / механизм добавления проверенных навыков | Будущий этап |
+
+**Финальная цель ближайшей сессии:** сделать первый осмысленный русский ответ из собственного динамика G1. Если получится только WAV, это уже успех этапа 5, но не готовое голосовое управление. Записать команды, версию SDK (git rev-parse HEAD), фактический интерфейс, коды возврата, слышимый результат и ошибки в журнал главы 15. Не выкладывать там секреты, запись частных разговоров или персональные идентификаторы.
