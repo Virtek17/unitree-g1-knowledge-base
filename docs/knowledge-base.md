@@ -1,5 +1,5 @@
 # Unitree G1 EDU — практическая база знаний
-**Версия 0.3 · 18 декабря 2026 г. · Русский язык**
+**Версия 0.4 · 18 декабря 2026 г. · Русский язык**
 
 Справочник для владельца и разработчика G1 EDU: от подключения пульта до автономной доставки предметов. Правило: сначала ищем штатную функцию, затем готовый инструмент, затем пишем собственный код. Это исследовательская редакция по публичной документации, README и предоставленной владельцем спецификации Professional-F; ни один новый проект в рамках этой работы не устанавливался и не тестировался на физическом роботе.
 
@@ -509,6 +509,7 @@ ls -l /dev/serial/by-id/ /dev/ttyUSB* 2>/dev/null
 | [Vosk](https://alphacephei.com/vosk/) | потоковый ASR | открытый проект; практикум 16 |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | локальный нативный ASR | открытый проект; практикум 16 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | обнаружение активности голоса | открытый проект; практикум 16 |
+| [unitree_converse](https://github.com/SaxionMechatronics/unitree_converse) | автономная речь G1 на PC2, ROS2 | сторонний; аудит и адаптация в 16.15 |
 | [Наши аудио-скрипты](https://github.com/Virtek17/unitree-g1-knowledge-base/tree/main/examples/voice) | тест TTS, WAV, микрофона и русского ASR | подготовлены; проверка железа впереди |
 | [Humanoid-Assistant](https://github.com/cdzlabs/Humanoid-Assistant) | голосовое управление | экспериментальное |
 | [WendyOS](https://docs.wendy.dev/latest-nightly/installation/wendy-agent-unitree-g1/) | деплой софта на PC2 | сторонний агент |
@@ -563,11 +564,14 @@ ls -l /dev/serial/by-id/ /dev/ttyUSB* 2>/dev/null
 | 18.12.2026 | Первичное исследование (без подключения) | Официальные материалы, README, сторонние API | Подготовлена база v0.1 | Требуется паспорт устройства |
 | 18.12.2026 | Обновление конфигурации и базы v0.2 | Комплектовочная спецификация владельца, BrainCo и Unitree | Professional-F, 41 DoF, Revo 2 Tactile ×2; добавлена глава 13 | Проверить установленный драйвер кистей и доступность тактильной телеметрии |
 | 18.12.2026 | v0.3: практикум по голосу | SDK2, WebRTC, ASR/TTS | Подготовлены инструкции и аудио-скрипты | Физические тесты ещё не запускались |
+| 18.12.2026 | v0.4: автономность на PC2 | Saxion unitree_converse, Ollama, Piper | Аудит и независимый прототип без движения | Проверить PC2, совместимость ARM64 и звук |
 
 <a id="16"></a>
 ## 16. Практическая задача №1 — голосовое управление и речь на русском
 
 **Приоритет сейчас:** сначала добиться одного произнесённого сообщения из родного динамика G1, затем воспроизвести русскую фразу, записать голос с микрофона робота, распознать русский текст и замкнуть цикл «человек сказал → робот ответил». Управление движениями — отдельный этап после проверки речи и безопасности. Все реальные тесты на нашем Professional-F ещё впереди.
+
+**Текущий приоритет:** [Автономный русский ассистент на PC2](#16/autonomous-voice) — отдельная пошаговая настройка без внешнего ПК и интернета после загрузки моделей (раздел 16.15). Начни с проверки PC2 и аудио, а затем переходи к локальным моделям.
 
 ### 16.1. Выбор маршрута: что запускать и какой результат ждать
 
@@ -1030,3 +1034,417 @@ GetLlmApi может вернуть действующий токен откры
 | 10 | Выбран способ штатных голосовых действий / механизм добавления проверенных навыков | Будущий этап |
 
 **Финальная цель ближайшей сессии:** сделать первый осмысленный русский ответ из собственного динамика G1. Если получится только WAV, это уже успех этапа 5, но не готовое голосовое управление. Записать команды, версию SDK (git rev-parse HEAD), фактический интерфейс, коды возврата, слышимый результат и ошибки в журнал главы 15. Не выкладывать там секреты, запись частных разговоров или персональные идентификаторы.
+
+<h3 id="autonomous-voice">16.15. Главный приоритет — автономный голосовой ассистент на PC2 (без ПК и облака)</h3>
+
+**Цель:** включаем G1, обращаемся к нему по-русски («Робот, расскажи о себе»), он отвечает собственным динамиком. Никакого внешнего ПК, облачного API или подписки после загрузки моделей. Это голосовой интерфейс, а не разрешение на выполнение физического действия. Состояние: исследование исходников и подготовка прототипа; на нашем роботе не запускался.
+
+#### 16.15.1. Что нашли в SaxionMechatronics/unitree_converse
+
+[Проект SaxionMechatronics/unitree_converse](https://github.com/SaxionMechatronics/unitree_converse) — автономная разговорная система «Aletta» для G1 EDU. Изучена конкретная ревизия [207d67f7c639](https://github.com/SaxionMechatronics/unitree_converse/tree/207d67f7c639aecfe9f0fdae1588642f507b7824), включая README, setup.sh, параметры, launch, STT/TTS и кнопку. Это не официальная программа Unitree. Авторы описывают работу на G1 с 29 DoF тела, Dex3-L, Jetson Orin NX 16 GB, Ubuntu 20.04 / ROS2 Foxy. У нас — Professional-F, 29 DoF тела + Revo 2 Tactile ×2, 100 TOPS по комплектовочной спецификации. Кисти не участвуют в аудиотракте; различия кистей сами по себе не препятствие. Модель Jetson, RAM, ОС, L4T, сетевые интерфейсы, библиотека DDS и версия аудиосервиса проверяются на нашем экземпляре, не предполагаются по названию комплектации.
+
+| Узел проекта | Как реализован | Что меняем / проверяем |
+|---|---|---|
+| Микрофон | 16 кГц, mono PCM16, multicast 239.168.123.161:5555; PC2 у авторов 192.168.123.164 | Проверить фактический IPv4 и идентифицировать отправителя |
+| STT | Faster Whisper base, CPU int8; язык en | Multilingual base, ru; beam_size 1 для скорости, затем сравнить с 5 и small |
+| LLM | Ollama + Llama 3.2 3B, ROS2 bob_llm | Qwen3 4B Q4, запрет thinking через нативный API, короткая генерация |
+| TTS | Piper en_US-lessac-medium, C++ обёртка g1_piper_tts | Piper ru_RU-dmitri-medium с новым движком; передача PCM собственным DDS-примером |
+| Активация | F1 (бит 64), F3 (бит 128); дополнительно wake word отключён | Начать без пульта, с явной фразой «Робот, ...»; штатные назначения кнопок не менять |
+| Автозапуск | systemd, фиксированные пути /home/unitree, ROS Foxy | Отдельный пользовательский каталог, собственная служба, без переопределения сервисов Unitree |
+
+**Важные находки, почему не нажимать setup.sh вслепую:**
+
+- [setup.sh](https://github.com/SaxionMechatronics/unitree_converse/blob/207d67f7c639aecfe9f0fdae1588642f507b7824/setup.sh) устанавливает пакеты в существующий Python, системные зависимости, скачивает скрипт установки Ollama, перезаписывает CMakeLists подмодуля и предлагает сразу запустить systemd. Это не изолированный установщик. Одного изменения YAML недостаточно.
+- [tts_node.py](https://github.com/SaxionMechatronics/unitree_converse/blob/207d67f7c639aecfe9f0fdae1588642f507b7824/src/g1_voice/g1_voice/tts_node.py) в реальном режиме **игнорирует** voice_model_path для синтеза и вызывает жёстко заданный /home/unitree/unitree_sdk2_latest/build/bin/g1_piper_tts eth0. Исходник g1_piper_tts.cpp не находится в дереве данной ревизии (авторы ссылаются на свой локальный файл). Нельзя обещать готовую сборку клона.
+- [Подмодуль bob_llm](https://github.com/SaxionMechatronics/unitree_converse/blob/207d67f7c639aecfe9f0fdae1588642f507b7824/.gitmodules) привязан к стороннему GitHub через SSH; возможна необходимость доступа или ручного клонирования точной ревизии через HTTPS. Не заменять на произвольный HEAD. Исходники самого LLM-подмодуля здесь не подтверждены.
+- [Launch](https://github.com/SaxionMechatronics/unitree_converse/blob/207d67f7c639aecfe9f0fdae1588642f507b7824/src/g1_voice/launch/voice_real.launch.py) направляет llm_prompt на /g1/stt/transcript, при этом robot_state_node публикует обогащённый llm_prompt отдельно: наличие реального состояния в запросе не следует автоматически из схемы; проверить `ros2 node info /llm_node`, не выдумывать батарею и ориентацию.
+- [STT](https://github.com/SaxionMechatronics/unitree_converse/blob/207d67f7c639aecfe9f0fdae1588642f507b7824/src/g1_voice/g1_voice/stt_node.py) использует 8 с максимального записанного аудио и 2 с тишины; при отсутствии UDP-пакетов таймаут сокета просто повторяется, общего wall-clock дедлайна нет. Пакеты могут не поступать вовсе. TTS запускает отдельный процесс и не является streaming Realtime API. Нужен замер latency.
+- README предлагает удалять /dev/shm/fastrtps_* при bad_alloc. **Не удалять разделяемую память и не менять заводские DDS-конфиги:** там могут быть активные процессы управления роботом. Сначала остановить только наш тестовый сервис, сверить процессы и сетевые параметры.
+- В изученном дереве отдельного LICENSE нет. Не копируем чужие исходники в наш репозиторий; даём ссылку и собственную реализацию на основании публичных API. Условия распространения и зависимости проверять отдельно.
+
+**Решение для нашей комплектации:** два пути. A — рекомендуемый минимальный независимый прототип на PC2 без ROS2, собственной обёртки C++ и физического пульта. B — адаптация оригинального ROS2-проекта, если его точные зависимости и исходники удастся получить. В обоих случаях сеть нужна для первичной установки, затем работа должна быть локальной. Не настраиваем движения, не изменяем прошивку, JetPack, CUDA, ROS, контроллеры и ограничения безопасности.
+
+#### 16.15.2. Паспорт PC2 и предварительный допуск
+
+Подключиться к PC2 по SSH (глава 6); адрес .164 и имя unitree — только ориентиры, взять подтверждённые от поставщика. ПК после установки не нужен. Перед запуском обеспечить безопасную неподвижную конфигурацию согласно руководству, свободную зону, оповестить окружающих о записи звука. Автоматические штатные голосовые действия отключаются только доступными штатными средствами и только если совместимо с аудиопотоком. Не запускать одновременно заводского разговорного ассистента, другой аудиомост и наш ассистент. Все команды ниже — на PC2, не на PC1.
+
+Сначала read-only, не устанавливаем зависимости:
+
+```bash
+id
+hostname
+uname -m
+cat /etc/os-release
+cat /etc/nv_tegra_release
+tr -d '\000' </proc/device-tree/model; echo
+free -h
+df -h "$HOME"
+python3 --version
+command -v python3.11 python3.10 ffmpeg ollama tegrastats
+ls /opt/ros
+ip -br -4 addr
+ip route get 192.168.123.161
+dpkg-query -W 'nvidia-l4t-*' 'libcudnn*' 2>/dev/null
+systemctl status ollama --no-pager
+systemctl status unitree_converse --no-pager
+```
+
+Записать в паспорт: архитектура aarch64, реальная RAM и свободная память, L4T R35 (обычно JetPack 5) / R36 (обычно JetPack 6), доступный пользовательский Python, свободный диск, реальный интерфейс DDS и IP. На Jetson RAM общая с GPU: размер веса 2.5 ГБ не равен полной потребности модели; есть ещё KV cache, runtime, STT и заводские службы. Не выделять всю RAM ассистенту. Желательно хотя бы 8–10 ГБ свободного диска для моделей и зависимостей (точный размер проверять). Если PC2 занят задачами робота или не подтверждён доступ — остановиться.
+
+Проверить [DDS-главу 16.4](#16) и [запись микрофона 16.7](#16) до установки ИИ. Использовать уже рабочий Python, в котором импортируется SDK2; для новых моделей может быть другой интерпретатор. Сохраняем путь:
+
+```bash
+# В ранее проверенном SDK-окружении:
+python3 -c "from unitree_sdk2py.g1.audio.g1_audio_client import AudioClient; import sys; print(sys.executable)"
+```
+
+Зафиксировать напечатанный абсолютный путь к SDK Python; в следующих примерах /home/unitree/g1_voice/.venv/bin/python — **пример, заменить реальным**. Если Python SDK недоступен, сначала пройти 16.4, не пытаться чинить DDS заменой библиотек ROS.
+
+#### 16.15.3. Путь A — установка отдельного прототипа
+
+[Наш autonomous_ru.py](https://github.com/Virtek17/unitree-g1-knowledge-base/blob/main/examples/voice/autonomous_ru.py) использует существующие dds_voice.py и record_mic.py: локальный UDP, простое ограниченное RMS-определение речи, мультиязычный Whisper, локальный Ollama, постоянно загруженный Piper и FFmpeg. Нет импортов ROS2, motor/arm/loco API, function calling, команд ОС от LLM и внешних адресов для диалога. Речевой префикс проверяется после распознавания: это не обученный wake-word detector, возможны ложные срабатывания. Запускаем непрерывный режим только явно, с согласия окружающих. Ответы без истории — намеренно простой MVP, не полноценный full-duplex ассистент; робот не должен слушать собственный ответ.
+
+1. В отдельную папку, без sudo, если каталога ещё нет:
+
+```bash
+mkdir -p "$HOME/g1-voice-ru"
+cd "$HOME/g1-voice-ru"
+git clone https://github.com/Virtek17/unitree-g1-knowledge-base.git kb
+git -C kb rev-parse HEAD
+# Проверить реально доступный Python >= 3.10 (предпочтительно 3.11):
+python3.11 --version
+python3.11 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install --only-binary=:all: faster-whisper 'piper-tts>=1.5,<2'
+.venv/bin/python -m pip check
+.venv/bin/python -m pip freeze > installed-model-env.txt
+```
+
+Если python3.11 нет, но имеется совместимый 3.10, заменить команду создания venv; современные faster-whisper требуют Python >=3.9, а подходящие ARM64 колёса и Piper могут требовать более новую версию. На Foxy Python 3.8 системный интерпретатор **не заменять**. Допустимо создать пользовательский Python через [uv managed Python](https://docs.astral.sh/uv/guides/install-python/) после проверки glibc/архитектуры и разрешённой установки, или использовать одобренное уже установленное окружение. Если подходящих aarch64 wheels нет, остановиться, выбрать проверенный ARM64 build/совместимую версию или отдельный локальный Piper-движок (см. 16.15.5). Не снимать --only-binary автоматически ради сборки неизвестных зависимостей на роботе. Python SDK остаётся в своём окружении.
+
+2. Загрузить ASR и голос один раз. Для русского нужен **base, не base.en**. Загрузку выполнить в новой venv:
+
+```bash
+cd "$HOME/g1-voice-ru"
+mkdir -p models/asr models/piper
+.venv/bin/python -c "from huggingface_hub import snapshot_download; print(snapshot_download('Systran/faster-whisper-base',local_dir='models/asr/base'))"
+.venv/bin/python -m piper_tts.download_voices --data-dir models/piper ru_RU-dmitri-medium
+ls -lh models/piper
+```
+
+Получить ONNX и одноимённый JSON; [карточка dmitri](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/dmitri/medium/MODEL_CARD) требует Piper >=1.5, 22050 Гц, русский. Проверить license и доступность; голос можно заменить другим совместимым ru_RU. Вариант скачивания на ПК и передачи SCP разрешён при отсутствии интернета на PC2: перенести именно модели/колёса для aarch64 и совместимого Python/ABI; не копировать Windows venv. Для офлайн-режима явно указывать путь к snapshot, не имя для загрузки.
+
+3. Провести отдельные тесты, сначала без робота:
+
+```bash
+cd "$HOME/g1-voice-ru"
+HF_HUB_OFFLINE=1 .venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('models/asr/base',device='cpu',compute_type='int8',local_files_only=True); print('ASR loaded')"
+.venv/bin/python -m piper_tts -m models/piper/ru_RU-dmitri-medium.onnx -f hello_raw.wav -- 'Привет! Я робот Джи один.'
+ffmpeg -nostdin -i hello_raw.wav -ac 1 -ar 16000 -c:a pcm_s16le hello_g1.wav
+```
+
+FFmpeg должен быть уже установлен либо добавлен только после согласованной проверки пакетов и зависимостей, не обновляя ОС; если нет, см. [FFmpeg](https://ffmpeg.org/download.html). Не запускать пакетный апгрейд. Открыть WAV на ПК при необходимости. Проверить динамик отдельной тихой фразой через DDS (пример путей):
+
+```bash
+SDK_PY="$HOME/g1_voice/.venv/bin/python" # заменить подтверждённым путём
+IFACE=eth0 # заменить фактическим интерфейсом
+"$SDK_PY" kb/examples/voice/dds_voice.py --interface "$IFACE" volume
+# Только если нужно, записать прежнюю громкость, затем установить тихую.
+"$SDK_PY" kb/examples/voice/dds_voice.py --interface "$IFACE" volume --set 25
+"$SDK_PY" kb/examples/voice/dds_voice.py --interface "$IFACE" play hello_g1.wav
+```
+
+Если SDK2 GetVolume/PlayStream не отвечает, автономный ассистент пока не запускать. Громкость нашей программы должна оставаться 1–50. При остановке восстановить прежнее значение штатным способом.
+
+#### 16.15.4. Локальный Qwen3 4B — Ollama на Jetson
+
+Сначала проверить уже установленный Ollama:
+
+```bash
+ollama --version
+curl --noproxy '*' -fsS http://127.0.0.1:11434/api/tags
+ollama list
+ollama ps
+```
+
+Если не установлен, выбрать совместимый ARM64 релиз по [Ollama Linux](https://docs.ollama.com/linux) и [списку релизов](https://github.com/ollama/ollama/releases). Для Jetson существуют отдельные ARM64 JetPack5/JetPack6 архивы (пример [релиза](https://github.com/ollama/ollama/releases/tag/v0.40.10)); наличие и состав проверить по выбранному релизу, не использовать x86_64 или обычные CUDA-драйверы для desktop. Сверить хэши архива со страницы релиза, распаковать в отдельный пользовательский каталог, не поверх системных /usr/lib. Если требуется базовый ARM64 архив + JetPack дополнение, следовать инструкции именно выбранной версии и сохранить оба файла/хэши. Не запускать curl | sh автоматически. Устанавливать только после проверки, что соответствующий ABI и GPU поддерживаются на нашей версии L4T. Если GPU не доступен, начать с CPU и измерить, либо взять меньшую модель; не перепрошивать Jetson ради Ollama.
+
+Пример **ручной** установки архива (не выполнять, пока не сверены паспорт, выбранный релиз и его список файлов). Для подтверждённого JetPack 5 взять jetpack5, для JetPack 6 — jetpack6. В [установщике v0.40.10](https://github.com/ollama/ollama/blob/v0.40.10/scripts/install.sh) базовый архив распаковывается первым, затем нужное JetPack-дополнение. Здесь делаем то же в своей папке, не меняя систему.
+
+```bash
+cd "$HOME/g1-voice-ru"
+mkdir -p downloads ollama
+# Пример проверяемого релиза, не автоматический выбор версии:
+VERSION=v0.40.10
+JP=jetpack5 # заменить jetpack6, если подтверждён L4T R36
+BASE="https://github.com/ollama/ollama/releases/download/$VERSION"
+curl -fL "$BASE/ollama-linux-arm64.tar.zst" -o downloads/ollama-linux-arm64.tar.zst
+curl -fL "$BASE/ollama-linux-arm64-$JP.tar.zst" -o "downloads/ollama-linux-arm64-$JP.tar.zst"
+sha256sum downloads/ollama-linux-arm64*.tar.zst
+# Сверить оба SHA256 со страницей релиза; при несовпадении НЕ распаковывать.
+tar --zstd -tf downloads/ollama-linux-arm64.tar.zst | head -40
+tar --zstd -tf "downloads/ollama-linux-arm64-$JP.tar.zst" | head -40
+# Только если архивы корректны и каталог ollama новый, без других файлов:
+tar --zstd -xf downloads/ollama-linux-arm64.tar.zst -C ollama
+tar --zstd -xf "downloads/ollama-linux-arm64-$JP.tar.zst" -C ollama
+./ollama/bin/ollama --version
+export PATH="$HOME/g1-voice-ru/ollama/bin:$PATH"
+```
+
+Команда tar --zstd требует уже имеющиеся tar/zstd; при отсутствии использовать согласованный инструмент распаковки или перенести распакованный официальный ARM64 релиз с сохранением структуры и прав. Не извлекать архив в системные каталоги. После установки проверить фактическую структуру, версию и наличие GPU через ollama ps и tegrastats.
+
+Если выбран бинарник в отдельном каталоге, запускать его вручную в отдельной SSH-сессии с OLLAMA_HOST=127.0.0.1:11434 и OLLAMA_MODELS=$HOME/g1-voice-ru/models/ollama. Например при структуре, подтверждённой распаковкой:
+
+```bash
+# Только если порта ещё нет и нет чужой службы Ollama:
+mkdir -p "$HOME/g1-voice-ru/models/ollama"
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS="$HOME/g1-voice-ru/models/ollama" \
+  "$HOME/g1-voice-ru/ollama/bin/ollama" serve
+```
+
+Во второй сессии использовать тот же бинарник или подтверждённый системный ollama (при необходимости добавить каталог bin в PATH только текущей сессии). Проверить локальный адрес; сервис не выставлять в Интернет.
+
+```bash
+ollama pull qwen3:4b
+ollama show qwen3:4b
+ollama list
+curl --noproxy '*' -fsS http://127.0.0.1:11434/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen3:4b","messages":[{"role":"system","content":"Отвечай кратко по-русски."},{"role":"user","content":"Привет, как тебя зовут?"}],"stream":false,"think":false,"keep_alive":"5m","options":{"num_ctx":2048,"num_predict":64}}'
+ollama ps
+```
+
+[Qwen3:4b](https://ollama.com/library/qwen3:4b) — локальная мультиязычная модель, проверить quantization в ollama show (ориентир Q4_K_M, примерно 2.5 ГБ веса); не выбирать cloud-тег. Для ответа важна поддержка [think:false](https://docs.ollama.com/capabilities/thinking) в [нативном API](https://docs.ollama.com/api/chat), а не только просьба в prompt. JSON message.content должен содержать ответ на русском, не одну цепочку рассуждений; проверить версию/вариант модели. При долгих ответах ограничить num_predict, проверить num_ctx. Если OOM или тормозит — qwen3:1.7b и параметры меньшего контекста, а не повышение лимитов мощности. Модель keep_alive на 5 минут позволяет избегать постоянной загрузки, но держит RAM; на других задачах использовать `ollama stop qwen3:4b` только если модель запущена нашим ассистентом и ничем больше не используется.
+
+#### 16.15.5. Faster Whisper и Piper на Jetson — совместимость и альтернативы
+
+| Компонент | Старт | Если не работает |
+|---|---|---|
+| Faster Whisper | CPU int8, base, 2 CPU threads, beam 1 | Сначала tiny multilingual для отладки; small или beam 5 при плохой точности; CPU vs GPU сравнить отдельно |
+| CTranslate2 GPU | Не включаем по умолчанию | [Требования Faster Whisper](https://github.com/SYSTRAN/faster-whisper#requirements): современный CT2 CUDA 12/cuDNN 9, для CUDA 11/cuDNN 8 FAQ указывает 3.24.0, для CUDA 12/cuDNN 8 — 4.4.0. Это не гарантия совместимых ARM64 wheel и связки версий; проверять в отдельной venv, не менять CUDA/cuDNN системы |
+| Piper | 1.5+ с русским ONNX, держать модель в памяти | [Python API Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md). Если Python wheel нет, использовать совместимый aarch64 standalone/сборку с локальной моделью соответствующей версии, передать WAV через тот же DDS. Старый Piper 2023 из проекта не обещает совместимость с новым dmitri. Не копировать только бинарник без его runtime |
+| Альтернативы ASR | [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [Vosk](https://alphacephei.com/vosk/models) | Локальные ARM64 варианты при отсутствии CTranslate2; требуется отдельный адаптер к нашему API |
+| Альтернативы TTS | [Silero](https://github.com/snakers4/silero-models) | PyTorch ARM64 со своей совместимостью; сначала отдельный WAV-тест, а не установка одновременно всех моделей |
+
+Синтез в нашем прототипе использует PiperVoice.synthesize_wav с загруженным объектом и FFmpeg для 16 кГц. Это избавляет от загрузки Piper на каждую фразу, но ещё не потоковая передача аудио. При отсутствии нового Piper реальный путь — сперва вручную добиться русского WAV от совместимого локального двигателя, затем заменить только функцию synthesize; новую реализацию и зависимости фиксировать. Не запускать неизвестный TTS с root.
+
+#### 16.15.6. Собрать весь цикл и проверить без внешнего ПК
+
+В терминале PC2 (в каждом новом терминале повторить свои параметры):
+
+```bash
+cd "$HOME/g1-voice-ru"
+SDK_PY="$HOME/g1_voice/.venv/bin/python" # заменить фактическим
+IFACE=eth0
+MIC_LOCAL=192.168.123.164 # реальный адрес интерфейса PC2
+MIC_SOURCE=192.168.123.161 # проверить фактический адрес отправителя multicast
+export HF_HUB_OFFLINE=1
+# Сначала только текст -> Qwen -> Piper -> G1, без микрофона:
+.venv/bin/python kb/examples/voice/autonomous_ru.py \
+  --asr-model models/asr/base --voice models/piper/ru_RU-dmitri-medium.onnx \
+  --dds-python "$SDK_PY" --interface "$IFACE" --text 'Поздоровайся!'
+```
+
+Проверить родной микрофон отдельно по главе 16.7. Подтвердить реальный IPv4 отправителя по согласованному read-only захвату UDP (например tcpdump -n -i eth0 udp port 5555 без сохранения содержимого, если разрешён); адрес определять по фактическому пакету, не считать адресом multicast-группы. Потом:
+
+```bash
+# Одно обращение; говорим «Робот, расскажи о себе» после сообщения ready:
+.venv/bin/python kb/examples/voice/autonomous_ru.py \
+  --asr-model models/asr/base --voice models/piper/ru_RU-dmitri-medium.onnx \
+  --dds-python "$SDK_PY" --interface "$IFACE" \
+  --local-ip "$MIC_LOCAL" --source-ip "$MIC_SOURCE" --once
+```
+
+Если ответ прозвучал: повторить с 5–10 русскими фразами, проверить тишину, посторонний разговор без обращения, шум и собственную речь робота. Программа прекращает чтение микрофона на время ASR/LLM/TTS/проигрывания, поэтому не поддерживает перебивание; после звука — короткая пауза. При шуме регулировать --threshold (нормированный RMS, по умолчанию 0.012), --silence (ожидание окончания 0.65 с). Слишком малый порог даёт ложные записи, слишком большой — пропуск тихого голоса. Максимум записи ~8 секунд, ожидание пакетов ограничено; нет пакетов от указанного источника — выход с ошибкой. Логи содержат технические числа, а не записи разговора. Речь не сохраняется в постоянные файлы, промежуточный WAV удаляется из временного каталога после завершения. При аварийном завершении временные файлы могут остаться; удалить только конкретные созданные нашей программой файлы после остановки.
+
+Для пробного автономного режима заменить --once на --loop. Это непрерывное локальное слушание, программа отвечает только при распознанном префиксе «Робот, ...» и не слушает во время собственного ответа. Реальный wake word, AEC, диаризация, потоковая генерация и управление движением не реализованы. Остановить Ctrl+C, не оставить случайно запущенную вторую копию.
+
+#### 16.15.7. Автозапуск только после устойчивого ручного теста
+
+Не копируем оригинальный unitree_converse.service: он жёстко привязан к чужой системе и запускает весь ROS launch. Создаём отдельную службу g1-voice-ru.service. Сначала запустить вручную Ollama, доказать локальный ответ без интернета, проверить ресурсный запас и фоновые процессы. Если уже имеется штатный или ранее установленный ollama.service, использовать его только после проверки, не подменять. Для собственного локального Ollama пример отдельной systemd службы **только если он ещё не запущен** (пользователь, пути, версия и порт из паспорта, без root):
+
+```ini
+[Unit]
+Description=Local Ollama for G1 voice
+After=network.target
+
+[Service]
+Type=simple
+User=unitree
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Environment=OLLAMA_MODELS=/home/unitree/g1-voice-ru/models/ollama
+ExecStart=/home/unitree/g1-voice-ru/ollama/bin/ollama serve
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Сохранить как /etc/systemd/system/g1-voice-ollama.service после проверки, что файл с таким именем ещё не существует. `sudo systemctl daemon-reload`, `sudo systemctl start g1-voice-ollama`, `curl --noproxy '*' http://127.0.0.1:11434/api/tags`. Убедиться, что модель присутствует именно в каталоге службы (если модель загружалась другим пользователем/путём, не копировать бесконтрольно чужой cache; загрузить в свой каталог при установке). Только после проверки `sudo systemctl enable g1-voice-ollama`. Если уже работает существующий Ollama, этот файл вообще не нужен.
+
+Пример /etc/systemd/system/g1-voice-ru.service, подставить реальные абсолютные пути, User, IP и интерфейс после паспорта. Если используем существующий ollama.service — заменить имя в After/Requires, а не запускать нашу вторую службу. Не указывать пароли/токены.
+
+```ini
+[Unit]
+Description=G1 autonomous Russian speech (audio only)
+After=network-online.target g1-voice-ollama.service
+Wants=network-online.target
+Requires=g1-voice-ollama.service
+StartLimitIntervalSec=180
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=unitree
+WorkingDirectory=/home/unitree/g1-voice-ru
+Environment=HF_HUB_OFFLINE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/unitree/g1-voice-ru/.venv/bin/python /home/unitree/g1-voice-ru/kb/examples/voice/autonomous_ru.py --asr-model /home/unitree/g1-voice-ru/models/asr/base --voice /home/unitree/g1-voice-ru/models/piper/ru_RU-dmitri-medium.onnx --dds-python /home/unitree/g1_voice/.venv/bin/python --interface eth0 --local-ip 192.168.123.164 --source-ip 192.168.123.161 --loop
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=15
+KillMode=control-group
+Nice=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Перед созданием сверить `sudo systemctl cat g1-voice-ru.service` (если есть — не перезаписывать, сохранить/проверить). После редактирования собственного файла:
+
+```bash
+sudo systemd-analyze verify /etc/systemd/system/g1-voice-ru.service
+sudo systemctl daemon-reload
+sudo systemctl start g1-voice-ru.service
+systemctl status g1-voice-ru.service --no-pager
+journalctl -u g1-voice-ru.service -n 50 --no-pager
+```
+
+Если Ollama ещё загружает модель — ответ может не успеть, проверить журнал и порт. Служба не включает/перезапускает заводские сервисы. После нескольких стабильных диалогов в безопасном состоянии и теста штатного управления:
+
+```bash
+sudo systemctl enable g1-voice-ru.service
+# Остановить при необходимости:
+sudo systemctl stop g1-voice-ru.service
+# Просмотреть журнал:
+journalctl -u g1-voice-ru.service -f
+```
+
+Никакой перезагрузки ради установки. При следующем **штатном** включении по инструкции проверяем журнал, затем голос. Для доказательства автономности отключить внешний ПК после старта. Для теста офлайн не отключать внутренний Ethernet/DDS: убрать только внешний интернет на маршрутизаторе безопасным способом, не нарушая связь с PC1 и штатным пультом. Микрофон остаётся локальным; для окружающих ясно обозначить режим прослушивания. При неполадке — остановить сервис, штатный G1 должен работать независимо.
+
+#### 16.15.8. Путь B — сохранить ROS2 архитектуру unitree_converse
+
+Использовать после проверки версии ROS, Python ABI, наличия точного подмодуля и рабочих DDS-топиков. Сначала клонируем только для чтения в отдельную папку, не запускаем setup.sh:
+
+```bash
+cd "$HOME/g1-voice-ru"
+git clone https://github.com/SaxionMechatronics/unitree_converse.git upstream
+cd upstream
+git checkout --detach 207d67f7c639aecfe9f0fdae1588642f507b7824
+git submodule status
+cat .gitmodules
+less setup.sh
+less unitree_converse.service
+```
+
+Если SSH-подмодуль недоступен — проверить право доступа к указанному репозиторию и точному gitlink commit. При публичном доступе можно задать HTTPS URL локально в конфигурации данного клона и выполнить git submodule update --init; при отсутствии доступа путь B блокирован. Не менять глобальную git-конфигурацию, не обходить права. Записать хэш. Учитывать актуальный Faster Whisper несовместим с системным Python 3.8 Foxy; rclpy нельзя просто импортировать из произвольного Python 3.11. Решение — поддерживаемые совместимые версии в изоляции либо отдельный Python-воркер с проверенным IPC, без обновления ROS робота. Путь A проще именно потому, что не зависит от rclpy.
+
+Изменения для собственной локальной копии [voice_params_real.yaml](https://github.com/SaxionMechatronics/unitree_converse/blob/207d67f7c639aecfe9f0fdae1588642f507b7824/src/g1_voice/config/voice_params_real.yaml) (фрагмент, остальные существующие ключи сохранить; абсолютные пути и IP заменить):
+
+```yaml
+/stt_node:
+  ros__parameters:
+    use_udp_mic: true
+    udp_local_ip: "192.168.123.164"
+    model_size: "/home/unitree/g1-voice-ru/models/asr/base"
+    language: "ru"
+    device: "cpu"
+    recording_duration: 8.0
+    silence_duration: 0.65
+    continuous_mode: false
+/llm_node:
+  ros__parameters:
+    api_url: "http://127.0.0.1:11434/v1"
+    api_model: "qwen3:4b"
+    system_prompt: "Отвечай кратко по-русски. Ты говорящий ассистент, не выполняешь движения и не выдумываешь состояние."
+    max_history_length: 2
+    stream: false
+/wake_word_node:
+  ros__parameters:
+    use_wake_word: false
+    use_select_button: false
+/tts_node:
+  ros__parameters:
+    voice_model_path: "/home/unitree/g1-voice-ru/models/piper/ru_RU-dmitri-medium.onnx"
+    continuous_mode: false
+    tts_mode: "binary"
+```
+
+Это **конфигурационный ориентир, не завершённый патч**. В оригинальном TTS binary-mode необходимо заменить hardcoded g1_piper_tts вызовом проверенного аудио-воркера с локальным Piper + FFmpeg + dds_voice.py (пример синтеза и play в нашем autonomous_ru.py), или получить оригинальный C++ файл от авторов, проверить его, собирать в отдельном проекте. Не копировать старый бинарник вслепую. Проверить, что новый воркер возвращает реальный код ошибки, не публикует idle при незавершённом воспроизведении. В STT добавить wall-clock дедлайн, защиту от двойного запуска, фильтр источника пакетов и проверить CPU/GPU; beam_size=1 для первого замера. В bob_llm проверить фактический вызов: api_url/v1 не гарантирует передачу think:false; если адаптер не умеет, заменить запрос на локальный /api/chat по образцу chat_payload/ask. Параметр stream:true сам по себе не гарантирует передачу частичных реплик в TTS.
+
+Сборка только в своей папке после проверки исходников всех зависимостей и совместимого ROS overlay. Сначала исключить из локального launch кнопку, wake word, robot_state и любые неподтверждённые узлы; оставить только проверенные stt/llm/tts. Оригинальный launch автоматически включает эти узлы. Не запускать исходный release на физическом G1, пока не выполнено ревью. Точный overlay source зависит от паспорта, не копировать пути Saxion и не менять заводской CycloneDDS. Если адаптация не прошла, остаёмся на пути A.
+
+Пульт F1/F3 в оригинале читается из /wirelesscontroller. Ключи 64/128 — наблюдение авторов, не гарантия на нашей версии. Сначала read-only проверка штатной документации и телеметрии; не публиковать в /wirelesscontroller, не проверять наугад кнопки, не отменять их штатные функции. Для одного теста ROS-узлов после проверки launch можно публиковать только текст в **собственный** /g1/stt/transcript (если точно наш voice pipeline является подписчиком), смотреть /g1/stt/status, /g1/tts/status и llm_response. Команды перемещения и публикация в actuator topics исключены. На нашем пути A ROS2 не требуется.
+
+#### 16.15.9. Диагностика, измерение скорости и критерии готовности
+
+| Симптом | Безопасная проверка |
+|---|---|
+| Python/venv не устанавливается | uname -m, версия Python, pip check, колёса aarch64 и glibc; не менять системный Python |
+| Нет аудио / тишина | DDS volume, отдельный 16k mono PCM16 WAV, приложение; не запускать второй проигрыватель |
+| Нет микрофона | реальный local/source IPv4, наличие UDP, штатные аудионастройки; не выключать брандмауэр целиком |
+| Выход с TimeoutError | подтверждённый источник и multicast, модель/звук; проверить отдельным record_mic.py |
+| На английском или пустой ответ | multilingual base, ru, модель qwen3, think false, prompt, message.content |
+| ASR ошибается в префиксе | акустика, threshold/silence, текст теста, затем small/beam 5; не считать wake-word надёжным |
+| Высокая RAM или температура | free -h, ollama ps, tegrastats, journalctl -k; остановить наш сервис, уменьшить модель/контекст; не повышать частоты/лимиты |
+| Ollama не отвечает | /api/tags, systemctl status только нашей/проверенной Ollama, локальный порт, модель в каталоге пользователя службы |
+| systemd не стартует | systemd-analyze verify, journalctl -u g1-voice-ru; проверить User, пути, порт и файловые права, не запускать root |
+| Длинный ответ / эхо | ограничение 64 токенов, short prompt, keep_alive, пауза после звука. Проверить что штатный VUI не отвечает одновременно |
+
+Измеряем отдельно **холодный запуск** (первая фраза после загрузки) и **тёплые** фразы. `autonomous_ru.py` печатает JSON с asr_s (до полного текста), llm_s (полный ответ), tts_convert_s, last_loud_to_sdk_launch_s (от последнего громкого UDP-пакета до запуска аудиоклиента; не физическое время начала звука), а также Ollama load_duration/eval_duration в наносекундах и eval_count. Токены/с = eval_count / (eval_duration / 1e9) при ненулевом eval_duration. Учитывать загрузку SDK как отдельную задержку, фактическое воспроизведение определить на слух/записи.
+
+1. Записать 10 коротких одинаковых вопросов с согласия участников; отдельным внешним диктофоном/видео измерить от конца вопроса до первого **слышимого** звука G1. Диктофон нужен лишь для замера, не для функционирования.
+2. Отдельно 10 разговорных проверок с разными фразами и фоновым шумом; отмечать ошибку активации, распознавания, неполный ответ, повторную активацию от своей речи. Таймер last_loud — приблизительное место окончания речи; не выдавать его за точный акустический замер.
+3. Из результатов посчитать медиану (p50), p95 (nearest rank: при 20 измерениях 19-й отсортированный результат), максимум, долю успехов. Записать физически измеренную задержку, ошибочные активации и конфигурацию.
+4. Сравнить base/beam1 и small/beam5; Qwen3:4b и 1.7b, cold vs warm. На PC2 запустить `tegrastats --interval 1000` в отдельном терминале на время замеров, завершить Ctrl+C; смотреть RAM/температуры/CPU/GPU, не менять режим питания.
+5. Если близко к цели, следующий этап — streaming Ollama по предложениям + Piper synthesize с повторным использованием модели + аккуратная DDS очередь чанков. Прерывания, состояние speaking и PlayStop должны быть проверены отдельно, не считать их готовыми. Задержка 0.5–1.5 с **цель**, а не обещание; исходный проект последовательный и наш MVP тоже.
+
+| Тест | Конфигурация/версия | p50/p95/макс. | Успехи | Результат |
+|---|---|---|---|---|
+| Текст → TTS → G1 | Qwen3 4B, Piper ru | — | — | Не проверено |
+| 10 тёплых голосовых фраз | base CPU int8, Qwen3, Piper | — | — | Не проверено |
+| 10 разных фраз и шум | то же | — | — | Не проверено |
+| Офлайн без внешнего ПК | штатная сеть PC2↔PC1 остаётся | — | — | Не проверено |
+| Автозапуск, стоп, штатная работа | после безопасного включения | — | — | Не проверено |
+
+Критерий ближайшего успеха — русский вопрос и русский ответ из встроенного микрофона и динамика, внешний компьютер отключён. Затем подтверждаем отсутствие интернета и перезапуск, адекватное время ответа, отсутствие вмешательства в заводские сервисы, отсутствие движения. Слова не являются действиями: у программы нет механизма управления телом или кистями.
+
+#### 16.15.10. Остановка, откат, удаление
+
+1. Остановить собственный ассистент (если запускался вручную — Ctrl+C в том же терминале). При внезапной остановке возможен остаток уже поставленной в очередь короткой фразы; проверить тишину и при необходимости штатно остановить аудио. Не останавливать чужие аудио/robot процессы.
+2. Если создавали собственные службы: выключаем и удаляем **только их** в порядке ниже. Не трогаем установленный до нас Ollama, ROS, system Python, драйверы, /dev/shm, firmware, network. Если общая модель использовалась другими приложениями, не удалять её.
+
+```bash
+sudo systemctl disable --now g1-voice-ru.service
+# Только если именно мы создавали этот файл:
+sudo rm /etc/systemd/system/g1-voice-ru.service
+# Только при созданной нами отдельной службе Ollama:
+sudo systemctl disable --now g1-voice-ollama.service
+sudo rm /etc/systemd/system/g1-voice-ollama.service
+sudo systemctl daemon-reload
+```
+
+3. Проверить штатный голосовой режим и вернуть записанные настройки громкости/активации через приложение. Решить, сохраняем ли модели (занимают диск). Перенести собственную папку в архив вместо рискованного rm -rf:
+
+```bash
+cd "$HOME"
+# Убедиться, что каталог принадлежит нашей установке, и архивное имя свободно:
+ls -ld g1-voice-ru
+mv g1-voice-ru "g1-voice-ru.disabled-$(date +%Y%m%d-%H%M%S)"
+```
+
+Если использовали существующую службу Ollama, не удалять её; `ollama rm qwen3:4b` допустимо только при подтверждении, что модель установили мы и она больше нигде не нужна. Каталог архивной установки можно удалить через файловый менеджер/администратор после сверки, не удалять общие cache или другие данные пользователя. Если для теста были добавлены системные пакеты, не выполнять apt autoremove вслепую; сверить журнал установки и зависимости штатного ПО. Перепрошивка, калибровка и переустановка ROS для отката не требуются.
+
+**Статус:** в репозитории есть оригинальный учебный прототип (отдельный от Saxion, без копирования его кода), автоматические тесты VAD/префикса/запроса, прежние тесты WAV и SDK mock. Это не подтверждённая установка на Professional-F. Следующий реальный шаг — read-only паспорт PC2, звуковая проба DDS, затем шаги A. Все решения и фактические показатели добавляем в журнал главы 15.
